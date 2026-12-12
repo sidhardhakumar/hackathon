@@ -34,9 +34,14 @@ export default function FoodCard({ item, index = 0 }: Props) {
       <div className={`relative h-40 overflow-hidden ${item.image_url ? '' : `bg-gradient-to-br ${item.gradient}`}`}>
         {item.image_url ? (
           <img
-            src={item.image_url}
+            src={
+              item.image_url.includes('images.pexels.com') && !item.image_url.includes('w=')
+                ? `${item.image_url}${item.image_url.includes('?') ? '&' : '?'}auto=compress&cs=tinysrgb&w=400`
+                : item.image_url
+            }
             alt={item.name}
             loading="lazy"
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
         ) : (

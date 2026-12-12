@@ -69,7 +69,7 @@ export default function Help() {
     setTimeout(() => {
       setChatLog((prev) => [...prev, {
         from: 'bot',
-        text: 'Thanks for reaching out! Our team will get back to you shortly. For urgent help, call +91 98765 43210.',
+        text: 'Thanks for reaching out! Our team will get back to you shortly. For urgent help, call +91 81431 08469.',
       }]);
     }, 800);
   };
@@ -155,18 +155,18 @@ export default function Help() {
 
         {/* Contact quick links */}
         <div className="grid sm:grid-cols-2 gap-4">
-          <a href="tel:+919876543210" className="flex items-center gap-3 p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:scale-105 transition">
+          <a href="tel:+918143108469" className="flex items-center gap-3 p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:scale-105 transition">
             <Phone className="w-5 h-5 text-brand-500" />
             <div>
               <p className="text-sm font-medium text-zinc-900 dark:text-white">Call us</p>
-              <p className="text-xs text-zinc-400">+91 98765 43210</p>
+              <p className="text-xs text-zinc-400">+91 81431 08469</p>
             </div>
           </a>
-          <a href="mailto:hello@spicyspoon.in" className="flex items-center gap-3 p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:scale-105 transition">
+          <a href="mailto:unitechsolutions@gmail.com" className="flex items-center gap-3 p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:scale-105 transition">
             <Mail className="w-5 h-5 text-brand-500" />
             <div>
               <p className="text-sm font-medium text-zinc-900 dark:text-white">Email us</p>
-              <p className="text-xs text-zinc-400">hello@spicyspoon.in</p>
+              <p className="text-xs text-zinc-400">unitechsolutions@gmail.com</p>
             </div>
           </a>
         </div>

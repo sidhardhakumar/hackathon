@@ -13,7 +13,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import {
   Receipt, Download, Printer, CheckCircle2,
-  ArrowRight, ChefHat,
+  ArrowRight, UtensilsCrossed,
 } from 'lucide-react';
 
 export default function Bill() {
@@ -170,7 +170,7 @@ export default function Bill() {
   const handleDownload = () => {
     if (!order) return;
     const content = [
-      'Spicy Spoon - South Indian Kitchen',
+      'Unitech Restaurant - South Indian Kitchen',
       '===============================',
       `Invoice: ${order.invoice_number}`,
       `Date: ${new Date(order.created_at).toLocaleString()}`,
@@ -227,11 +227,11 @@ export default function Bill() {
           {/* Header */}
           <div className="bg-gradient-to-br from-brand-500 to-brand-700 p-6 text-white text-center print:bg-brand-600">
             <div className="inline-flex w-14 h-14 rounded-2xl bg-white/20 items-center justify-center mb-3">
-              <ChefHat className="w-7 h-7" />
+              <UtensilsCrossed className="w-7 h-7" />
             </div>
-            <h1 className="font-display text-2xl font-bold">Spicy Spoon</h1>
+            <h1 className="font-display text-2xl font-bold text-brand-700 dark:text-brand-300">Unitech Restaurant</h1>
             <p className="text-white/80 text-sm">South Indian Kitchen</p>
-            <p className="text-white/60 text-xs mt-1">4-2-8, Abids Road, Hyderabad</p>
+            <p className="text-white/60 text-xs mt-1">4-109, Kankipadu, Vijayawada</p>
           </div>
 
           {/* Invoice meta */}

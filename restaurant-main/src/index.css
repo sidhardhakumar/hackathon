@@ -3,19 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --bg: #fdf6ec;
-  --surface: #fffaf2;
-  --text: #1c1917;
-  --text-muted: #78716c;
-  --border: #ece3d4;
+  --bg: #E8FFFB;
+  --surface: #ffffff;
+  --text: #004D4D;
+  --text-muted: #007E7A;
+  --border: #A6F4EA;
 }
 
 .dark {
-  --bg: #1a120b;
-  --surface: #241a11;
-  --text: #fafafa;
-  --text-muted: #a1a1aa;
-  --border: #3a2a1d;
+  --bg: #002B2B;
+  --surface: #003D3D;
+  --text: #E8FFFB;
+  --text-muted: #A6F4EA;
+  --border: #007E7A;
 }
 
 * {
@@ -85,3 +85,12 @@ body {
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+@layer base {
+  nav {
+    border-bottom: 1px solid #004D4D;
+  }
+  button:not([role="switch"]) {
+    border: 1px solid #004D4D;
+  }
+}

@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
 import {
-  ChefHat, Home, UtensilsCrossed, Info, HelpCircle, Phone,
+  Home, UtensilsCrossed, Info, HelpCircle, Phone,
   Search, Moon, Sun, ShoppingCart, Menu as MenuIcon, X, QrCode, Globe,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -22,7 +22,6 @@ const links = [
 ];
 
 export default function Navbar() {
-  const { theme, toggle } = useTheme();
   const { count } = useCart();
   const { isAdmin, isStaff, signOut } = useAuth();
   const { lang, setLang, t } = useLanguage();
@@ -55,11 +54,13 @@ export default function Navbar() {
               whileHover={{ rotate: -10, scale: 1.1 }}
               className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-lg shadow-brand-500/30"
             >
-              <ChefHat className="w-6 h-6 text-white" />
+              <UtensilsCrossed className="w-6 h-6 text-white" />
             </motion.div>
             <div className="hidden sm:block">
               <span className="font-display text-lg font-bold text-zinc-900 dark:text-white leading-none">
-               Multy-Speciality Restaurant
+               <span className="font-display text-lg font-bold tracking-wide bg-gradient-to-r from-brand-600 via-brand-500 to-brand-400 dark:from-brand-200 dark:via-brand-300 dark:to-brand-400 bg-clip-text text-transparent">
+                Unitech Restaurant
+              </span>
               </span>
               <p className="text-[10px] text-brand-600 dark:text-brand-400 font-medium tracking-wider uppercase">
                 South Indian Kitchen
@@ -142,16 +143,7 @@ export default function Navbar() {
               </select>
             </div>
 
-            <button
-              onClick={toggle}
-              className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-5 h-5 text-amber-400" />
-              ) : (
-                <Moon className="w-5 h-5 text-zinc-700" />
-              )}
-            </button>
+
 
             {isStaff ? (
               <div className="hidden sm:flex items-center gap-2">
@@ -159,7 +151,7 @@ export default function Navbar() {
                   to={isAdmin ? '/admin' : '/chef'}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-brand-500 to-brand-600 text-white text-sm font-semibold shadow-lg shadow-brand-500/30 hover:scale-105 transition-all"
                 >
-                  {isAdmin ? <ShieldCheck className="w-4 h-4" /> : <ChefHat className="w-4 h-4" />}
+                  {isAdmin ? <ShieldCheck className="w-4 h-4" /> : <UtensilsCrossed className="w-4 h-4" />}
                   {isAdmin ? t('nav_admin') : t('nav_chef')}
                 </Link>
                 <button
@@ -226,7 +218,7 @@ export default function Navbar() {
                     onClick={() => setMobileOpen(false)}
                     className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-brand-500 text-white text-sm font-semibold"
                   >
-                    {isAdmin ? <ShieldCheck className="w-4 h-4" /> : <ChefHat className="w-4 h-4" />}
+                    {isAdmin ? <ShieldCheck className="w-4 h-4" /> : <UtensilsCrossed className="w-4 h-4" />}
                     {isAdmin ? t('nav_admin') : t('nav_chef')}
                   </Link>
                   <button

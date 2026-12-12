@@ -356,8 +356,19 @@ export default function AdminDashboard() {
         p_table_id: tableId,
         p_status: status,
       });
-      if (error) throw error;
+      if (status === 'available') {
+        try {
+          await supabase.rpc('admin_release_table_seats', { p_table_id: tableId });
+        } catch {
+          // ignore if migration not yet applied
+        }
+      }
+      if (error) {
+        notify(`Table ${tableId}: ${error.message}`, 'error');
+        return;
+      }
       notify(`Table ${tableId} set to ${status.replace('_', ' ')}.`, 'success');
+      setReload((r) => r + 1);
     } catch {
       notify('Failed to update table status.', 'error');
     }

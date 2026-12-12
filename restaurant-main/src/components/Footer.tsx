@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChefHat, Instagram, Facebook, Twitter, MapPin, Phone, Mail } from 'lucide-react';
+import { UtensilsCrossed, Instagram, Facebook, Twitter, MapPin, Phone, Mail } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -9,10 +9,10 @@ export default function Footer() {
           <div>
             <div className="flex items-center gap-2 mb-4">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center">
-                <ChefHat className="w-6 h-6 text-white" />
+                <UtensilsCrossed className="w-6 h-6 text-white" />
               </div>
               <div>
-                <p className="font-display text-lg font-bold text-white">Multy-Speciality Restaurant</p>
+                <p className="font-display text-lg font-bold tracking-wide bg-gradient-to-r from-brand-200 via-brand-300 to-brand-400 bg-clip-text text-transparent">Unitech Restaurant</p>
                 <p className="text-[10px] text-brand-400 tracking-wider uppercase">South Indian Kitchen</p>
               </div>
             </div>
@@ -57,22 +57,22 @@ export default function Footer() {
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 mt-0.5 text-brand-400 shrink-0" />
-                <span>4-2-8, Abids Road, Hyderabad, Telangana 500001</span>
+                <span>4-109, Kankipadu, Vijayawada</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-brand-400 shrink-0" />
-                <span>+91 98765 43210</span>
+                <span>+91 81431 08469</span>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-brand-400 shrink-0" />
-                <span>hello@spicyspoon.in</span>
+                <span>unitechsolutions@gmail.com</span>
               </li>
             </ul>
           </div>
         </div>
 
         <div className="border-t border-zinc-800 mt-10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-zinc-500">
-          <p>© 2026 Multy-Speciality Restaurant. All rights reserved.</p>
+          <p>© 2026 Unitech Restaurant. All rights reserved.</p>
           <p>Crafted with passion for South Indian cuisine.</p>
         </div>
       </div>

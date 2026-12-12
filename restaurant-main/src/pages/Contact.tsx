@@ -15,9 +15,9 @@ export default function Contact() {
           {/* Contact info */}
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
             {[
-              { icon: MapPin, title: 'Address', text: '4-2-8, Abids Road, Hyderabad, Telangana 500001' },
-              { icon: Phone, title: 'Phone', text: '+91 98765 43210' },
-              { icon: Mail, title: 'Email', text: 'hello@spicyspoon.in' },
+              { icon: MapPin, title: 'Address', text: '4-109, Kankipadu, Vijayawada' },
+              { icon: Phone, title: 'Phone', text: '+91 81431 08469' },
+              { icon: Mail, title: 'Email', text: 'unitechsolutions@gmail.com' },
               { icon: Clock, title: 'Hours', text: 'Mon - Sun: 7:00 AM - 11:00 PM' },
             ].map((c, i) => (
               <div key={i} className="flex items-start gap-4 bg-white dark:bg-zinc-900 rounded-xl p-5 border border-zinc-200 dark:border-zinc-800">

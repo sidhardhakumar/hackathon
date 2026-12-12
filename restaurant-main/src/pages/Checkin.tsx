@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
 import { encryptForAdminIfConfigured } from '@/lib/orders';
 import { useToast } from '@/context/ToastContext';
-import { ChefHat, QrCode, ArrowRight, User, Phone, Calendar, Hash } from 'lucide-react';
+import { UtensilsCrossed, QrCode, ArrowRight, User, Phone, Calendar, Hash } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { verifyDeviceInGeofence } from '@/lib/geofence';
@@ -258,7 +258,7 @@ export default function Checkin({ onCheckin }: Props) {
               transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
               className="inline-flex w-16 h-16 rounded-2xl bg-white/20 backdrop-blur items-center justify-center mb-4"
             >
-              <ChefHat className="w-8 h-8 text-white" />
+              <UtensilsCrossed className="w-8 h-8 text-white" />
             </motion.div>
             <h1 className="font-display text-2xl font-bold text-white">{t('checkin_welcome')}</h1>
             <p className="text-white/80 text-sm mt-1">{t('checkin_kitchen')}</p>

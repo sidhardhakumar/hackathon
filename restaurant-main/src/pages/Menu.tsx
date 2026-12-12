@@ -19,8 +19,19 @@ export default function Menu() {
   const query = searchParams.get('q') || '';
 
   useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('unitech-menu-cache');
+      if (cached) {
+        const parsed = JSON.parse(cached) as { categories?: Category[]; items?: MenuItem[] };
+        if (parsed.categories?.length) setCategories(parsed.categories);
+        if (parsed.items?.length) setItems(parsed.items);
+        setLoading(false);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     (async () => {
-      setLoading(true);
       const [{ data: cats }, { data: menu }] = await Promise.all([
         supabase.from('categories').select('*').order('sort_order'),
         supabase.from('menu_items').select('*').order('sort_order'),
@@ -28,6 +39,11 @@ export default function Menu() {
       if (cats) setCategories(cats as Category[]);
       if (menu) setItems(menu as MenuItem[]);
       setLoading(false);
+      try {
+        sessionStorage.setItem('unitech-menu-cache', JSON.stringify({ categories: cats ?? [], items: menu ?? [] }));
+      } catch {
+        // ignore storage errors
+      }
     })();
   }, []);
 

@@ -38,7 +38,7 @@ export default function About() {
               A Legacy of <span className="gradient-text">South Indian</span> Flavors
             </h1>
             <p className="text-lg text-zinc-600 dark:text-zinc-300">
-              Since 2015, Multy-Speciality Restaurant has been serving authentic South Indian cuisine with a modern twist —
+              Since 2015, Unitech Restaurant has been serving authentic South Indian cuisine with a modern twist —
               blending grandmother's recipes with smart technology.
             </p>
           </motion.div>

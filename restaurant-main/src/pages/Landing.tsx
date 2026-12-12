@@ -70,41 +70,6 @@ export default function Landing() {
           <div className="absolute inset-0 hero-overlay" />
         </div>
 
-        {/* Floating food cards */}
-        <motion.div
-          className="absolute top-32 left-8 hidden lg:block"
-          animate={{ y: [0, -15, 0] }}
-          transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          <div className="glass rounded-2xl p-3 w-40 shadow-2xl">
-            <div className="h-24 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 mb-2" />
-            <p className="text-sm font-semibold text-white">Masala Dosa</p>
-            <p className="text-xs text-amber-200">₹120</p>
-          </div>
-        </motion.div>
-        <motion.div
-          className="absolute bottom-40 right-12 hidden lg:block"
-          animate={{ y: [0, 15, 0] }}
-          transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-        >
-          <div className="glass rounded-2xl p-3 w-40 shadow-2xl">
-            <div className="h-24 rounded-xl bg-gradient-to-br from-red-500 to-rose-700 mb-2" />
-            <p className="text-sm font-semibold text-white">Chicken Biryani</p>
-            <p className="text-xs text-orange-200">₹240</p>
-          </div>
-        </motion.div>
-        <motion.div
-          className="absolute top-1/3 right-24 hidden xl:block"
-          animate={{ y: [0, -12, 0] }}
-          transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
-        >
-          <div className="glass rounded-2xl p-3 w-36 shadow-2xl">
-            <div className="h-20 rounded-xl bg-gradient-to-br from-green-400 to-emerald-600 mb-2" />
-            <p className="text-sm font-semibold text-white">Filter Coffee</p>
-            <p className="text-xs text-emerald-200">₹50</p>
-          </div>
-        </motion.div>
-
         <div className="relative z-10 text-center px-4 max-w-4xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -204,48 +169,6 @@ export default function Landing() {
                 </div>
                 <h3 className="font-semibold text-zinc-900 dark:text-white mb-2">{f.title}</h3>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">{f.desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Image slider / showcase */}
-      <section className="py-20 bg-zinc-50 dark:bg-zinc-950/50">
-        <div className="max-w-6xl mx-auto px-4">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-zinc-900 dark:text-white mb-3">
-              {t('signature_title')}
-            </h2>
-            <p className="text-zinc-500 dark:text-zinc-400">Crafted with tradition, served with pride</p>
-          </motion.div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { name: 'Masala Dosa', img: 'https://images.pexels.com/photos/14574184/pexels-photo-14574184.jpeg?auto=compress&cs=tinysrgb&w=600', price: '₹120' },
-              { name: 'Chicken Biryani', img: 'https://images.pexels.com/photos/14574184/pexels-photo-14574184.jpeg?auto=compress&cs=tinysrgb&w=600', price: '₹240' },
-              { name: 'Filter Coffee', img: 'https://images.pexels.com/photos/14574184/pexels-photo-14574184.jpeg?auto=compress&cs=tinysrgb&w=600', price: '₹50' },
-              { name: 'Gulab Jamun', img: 'https://images.pexels.com/photos/14574184/pexels-photo-14574184.jpeg?auto=compress&cs=tinysrgb&w=600', price: '₹90' },
-            ].map((dish, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, scale: 0.9 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="relative rounded-2xl overflow-hidden group cursor-pointer aspect-[3/4]"
-              >
-                <img src={dish.img} alt={dish.name} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 right-0 p-4">
-                  <p className="text-white font-semibold">{dish.name}</p>
-                  <p className="text-brand-300 text-sm">{dish.price}</p>
-                </div>
               </motion.div>
             ))}
           </div>
