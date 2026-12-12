@@ -1,0 +1,88 @@
+import { supabase } from '@/lib/supabase';
+
+export interface GeofenceCheckResult {
+  allowed: boolean;
+  reason: string;
+  message: string;
+  distanceMeters?: number;
+}
+
+export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
+  if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+    return {
+      allowed: false,
+      reason: 'gps_unavailable',
+      message: 'GPS is unavailable on this device. Location verification is required to scan and check in.',
+    };
+  }
+
+  let position: GeolocationPosition;
+  try {
+    position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      });
+    });
+  } catch (err) {
+    const geoErr = err as GeolocationPositionError | undefined;
+    const denied = geoErr?.code === 1;
+    return {
+      allowed: false,
+      reason: denied ? 'permission_denied' : 'gps_error',
+      message: denied
+        ? 'Location permission was denied. Please enable GPS access to use the table scanner.'
+        : 'Unable to determine your GPS location. Please move to an open area and try again.',
+    };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('verify_geofence_access', {
+      p_lat: position.coords.latitude,
+      p_lng: position.coords.longitude,
+      p_accuracy: position.coords.accuracy,
+      p_timestamp: Math.round(position.timestamp || Date.now()),
+    });
+
+    if (error || !data) {
+      console.error('[geofence] verify_geofence_access failed:', error?.code, error?.message);
+      const isMissingRpc =
+        error?.code === 'PGRST202' ||
+        /Could not find the function/i.test(error?.message ?? '');
+      return {
+        allowed: false,
+        reason: isMissingRpc ? 'rpc_not_deployed' : 'verification_failed',
+        message: isMissingRpc
+          ? 'Location verification service is not initialized on the database yet. Please apply the geofence migration.'
+          : 'Could not verify your location with the server. Access denied.',
+      };
+    }
+
+    const res = data as { allowed?: boolean; reason?: string; distance_meters?: number };
+    if (!res.allowed) {
+      return {
+        allowed: false,
+        reason: res.reason ?? 'outside_boundary',
+        distanceMeters: res.distance_meters,
+        message:
+          res.reason === 'inaccurate_gps'
+            ? 'GPS accuracy is too low. Please enable high-accuracy location and try again.'
+            : 'You are outside the authorized premises.',
+      };
+    }
+
+    return {
+      allowed: true,
+      reason: res.reason ?? 'inside_boundary',
+      distanceMeters: res.distance_meters,
+      message: 'Location verified.',
+    };
+  } catch {
+    return {
+      allowed: false,
+      reason: 'network_error',
+      message: 'Location verification failed due to a connection error.',
+    };
+  }
+}
