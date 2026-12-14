@@ -1,0 +1,16 @@
+project_id = "spicy-spoon"
+
+[functions.create-payment-order]
+verify_jwt = false
+
+[functions.verify-payment]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.send-admin-notification]
+verify_jwt = false
+
+[functions.admin-ai-insights]
+verify_jwt = false
