@@ -8,14 +8,6 @@ export interface GeofenceCheckResult {
 }
 
 export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
-  if (import.meta.env.DEV) {
-    return {
-      allowed: true,
-      reason: 'dev_bypass',
-      message: 'Location verified (development mode).',
-    };
-  }
-
   if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
     return {
       allowed: false,
