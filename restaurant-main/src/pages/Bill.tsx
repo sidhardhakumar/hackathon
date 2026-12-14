@@ -329,7 +329,7 @@ export default function Bill() {
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <a
-                href={`upi://pay?pa=9347722858@ibl&pn=Spicy%20Spoon&am=${order.grand_total}&cu=INR&tr=${order.id}`}
+                href={`upi://pay?pa=9347722858@ibl&pn=${encodeURIComponent('Unitech Restaurant')}&am=${Number(order.grand_total).toFixed(2)}&cu=INR&tr=${encodeURIComponent(order.id)}&tn=${encodeURIComponent('Restaurant Order Payment')}`}
                 onClick={() => notify('UPI app opened. Payment will be marked Paid once verified.', 'info')}
                 className="rounded-xl bg-brand-600 hover:bg-brand-700 px-5 py-3 text-sm font-semibold text-white transition"
               >
@@ -415,7 +415,7 @@ export default function Bill() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <a
-                href={`upi://pay?pa=9347722858@ibl&pn=Spicy%20Spoon&am=${order.grand_total}&cu=INR&tr=${order.id}`}
+                href={`upi://pay?pa=9347722858@ibl&pn=${encodeURIComponent('Unitech Restaurant')}&am=${Number(order.grand_total).toFixed(2)}&cu=INR&tr=${encodeURIComponent(order.id)}&tn=${encodeURIComponent('Restaurant Order Payment')}`}
                 onClick={() => notify('UPI app opened. Payment will be marked Paid once verified.', 'info')}
                 className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold text-center transition"
               >
