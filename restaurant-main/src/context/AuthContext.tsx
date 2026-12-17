@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 interface StaffProfile {
@@ -25,17 +25,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [staff, setStaff] = useState<StaffProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadStaff = async (uid: string): Promise<StaffProfile | null> => {
+  const loadStaff = async (user: User): Promise<StaffProfile | null> => {
+    const rawMetaRole = user.app_metadata?.role;
+    const metaRole = typeof rawMetaRole === 'string' ? rawMetaRole.toLowerCase().trim() : '';
+    const validMetaRole = metaRole === 'admin' || metaRole === 'chef' ? (metaRole as StaffProfile['role']) : null;
+
     const { data, error } = await supabase
       .from('staff')
       .select('*')
-      .eq('user_id', uid)
+      .eq('user_id', user.id)
       .maybeSingle();
-    if (error) {
+
+    if (error || !data) {
+      if (validMetaRole) {
+        const fallbackProfile: StaffProfile = {
+          id: user.id,
+          user_id: user.id,
+          role: validMetaRole,
+        };
+        setStaff(fallbackProfile);
+        return fallbackProfile;
+      }
       setStaff(null);
       return null;
     }
-    const profile = (data as StaffProfile | null) ?? null;
+
+    const dbRole = String((data as StaffProfile).role ?? '').toLowerCase().trim();
+    const resolvedRole =
+      validMetaRole ?? (dbRole === 'admin' || dbRole === 'chef' ? (dbRole as StaffProfile['role']) : null);
+
+    if (!resolvedRole) {
+      setStaff(null);
+      return null;
+    }
+
+    const profile: StaffProfile = {
+      ...(data as StaffProfile),
+      role: resolvedRole,
+    };
     setStaff(profile);
     return profile;
   };
@@ -44,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       if (data.session?.user) {
-        loadStaff(data.session.user.id).finally(() => setLoading(false));
+        loadStaff(data.session.user).finally(() => setLoading(false));
       } else {
         setLoading(false);
       }
@@ -53,11 +80,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession);
       if (newSession?.user) {
-        const uid = newSession.user.id;
+        const user = newSession.user;
+        setLoading(true);
         // Defer: calling supabase from inside this callback can deadlock the auth client.
-        setTimeout(() => { void loadStaff(uid); }, 0);
+        setTimeout(() => {
+          void loadStaff(user).finally(() => setLoading(false));
+        }, 0);
       } else {
         setStaff(null);
+        setLoading(false);
       }
     });
 
@@ -68,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message, role: null };
     // Load the role before the caller navigates, so protected pages don't flash "access denied".
-    const profile = data.user ? await loadStaff(data.user.id) : null;
+    const profile = data.user ? await loadStaff(data.user) : null;
     return { error: null, role: profile?.role ?? null };
   };
 

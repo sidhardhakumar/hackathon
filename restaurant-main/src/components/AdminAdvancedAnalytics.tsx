@@ -108,11 +108,13 @@ export default function AdminAdvancedAnalytics() {
         body: { question: question.trim(), range },
       });
       if (error || fnData?.error) {
-        notify(fnData?.error || 'Gemini AI request failed. Check GEMINI_API_KEY.', 'error');
+        console.error('gemini-assistant failed:', error || fnData?.error);
+        notify(fnData?.error || error?.message || 'Gemini AI request failed. Check GEMINI_API_KEY.', 'error');
         return;
       }
       setAiAnswer(fnData.answer || 'No response.');
-    } catch {
+    } catch (err) {
+      console.error('gemini-assistant request error:', err);
       notify('Could not reach Gemini AI service.', 'error');
     } finally {
       setAskingAi(false);

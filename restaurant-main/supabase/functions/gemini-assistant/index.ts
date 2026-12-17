@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const geminiKey = Deno.env.get('GEMINI_API_KEY');
+    const geminiKey = Deno.env.get('GEMINI_API_KEY')?.trim();
     if (!geminiKey) {
       return new Response(JSON.stringify({ error: 'GEMINI_API_KEY is not configured on the server.' }), {
         status: 500,
@@ -42,31 +42,41 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: analytics, error: rpcError } = await supabase.rpc('get_advanced_analytics', {
-      p_range: range,
-    });
+    const [analyticsRes, menuRes, activeOrdersRes] = await Promise.all([
+      supabase.rpc('get_advanced_analytics', { p_range: range }),
+      supabase.from('menu_items').select('name, category, price, is_veg, is_available, prep_time_minutes').eq('is_available', true).limit(50),
+      supabase.from('orders').select('id, table_id, status, payment_status, grand_total, created_at').neq('status', 'cancelled').order('created_at', { ascending: false }).limit(15),
+    ]);
+    const { data: analytics, error: rpcError } = analyticsRes;
     if (rpcError) {
+      console.error('gemini-assistant get_advanced_analytics error:', rpcError);
       return new Response(JSON.stringify({ error: rpcError.message }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    const prompt = `You are the AI Business Analyst for Spicy Spoon Restaurant.
-Use ONLY the verified database metrics below to answer the admin's question. Never invent or guess any numbers.
+    const prompt = `You are the AI Business & Restaurant Assistant for Spicy Spoon Restaurant.
+Use ONLY the verified database metrics and live restaurant context below to answer the question. Never invent or guess any numbers, prices, or statuses.
 
 Verified Database Metrics (Range: ${range}):
 ${JSON.stringify(analytics, null, 2)}
 
-Admin Question: ${question}
+Live Menu Items (Available):
+${JSON.stringify(menuRes.data ?? [], null, 2)}
 
-Provide a clear, concise, actionable response explaining trends, anomalies, and concrete business recommendations.`;
+Recent / Active Orders:
+${JSON.stringify(activeOrdersRes.data ?? [], null, 2)}
+
+Question: ${question}
+
+Provide a clear, concise, actionable response explaining trends, anomalies, menu details, or order/check-in status.`;
 
     const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
         }),
@@ -75,7 +85,8 @@ Provide a clear, concise, actionable response explaining trends, anomalies, and 
 
     if (!geminiRes.ok) {
       const errText = await geminiRes.text();
-      return new Response(JSON.stringify({ error: `Gemini API error: ${errText}` }), {
+      console.error('gemini-assistant Gemini API error:', geminiRes.status, errText);
+      return new Response(JSON.stringify({ error: `Gemini API error (${geminiRes.status}): ${errText}` }), {
         status: 502,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -90,6 +101,7 @@ Provide a clear, concise, actionable response explaining trends, anomalies, and 
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {
+    console.error('gemini-assistant error:', err);
     return new Response(JSON.stringify({ error: (err as Error).message }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

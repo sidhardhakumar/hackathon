@@ -42,10 +42,10 @@ export default function AdminGeofenceTab() {
       const cfg = data as GeofenceConfig;
       setSaved(cfg);
       setLocationName(cfg.location_name || DEFAULT_NAME);
-      setLat(cfg.latitude);
-      setLng(cfg.longitude);
+      setLat(Number(cfg.latitude));
+      setLng(Number(cfg.longitude));
       setShape(cfg.shape);
-      setRadius(cfg.radius_meters);
+      setRadius(Number(cfg.radius_meters));
       setEnabled(cfg.enabled);
     }
   }, []);
@@ -79,22 +79,29 @@ export default function AdminGeofenceTab() {
   };
 
   const handleSave = async (label: string) => {
-    if (!window.confirm(`Confirm activating new geofence boundary (${label}) at ${lat.toFixed(6)}, ${lng.toFixed(6)}?`)) {
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+    const parsedRadius = Number(radius);
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng) || !Number.isFinite(parsedRadius) || parsedRadius <= 0) {
+      notify('Please enter valid numeric latitude, longitude, and radius values.', 'error');
+      return;
+    }
+    if (!window.confirm(`Confirm activating new geofence boundary (${label}) at ${parsedLat.toFixed(6)}, ${parsedLng.toFixed(6)}?`)) {
       return;
     }
     setSaving(true);
     try {
-      const deltaLat = radius / 111320;
-      const deltaLng = radius / (111320 * Math.cos((lat * Math.PI) / 180));
+      const deltaLat = parsedRadius / 111320;
+      const deltaLng = parsedRadius / (111320 * Math.cos((parsedLat * Math.PI) / 180));
       const { data, error } = await supabase.rpc('admin_update_geofence', {
         p_shape: shape,
-        p_latitude: lat,
-        p_longitude: lng,
-        p_radius_meters: radius,
-        p_min_lat: shape === 'rectangle' ? lat - deltaLat : null,
-        p_max_lat: shape === 'rectangle' ? lat + deltaLat : null,
-        p_min_lng: shape === 'rectangle' ? lng - deltaLng : null,
-        p_max_lng: shape === 'rectangle' ? lng + deltaLng : null,
+        p_latitude: parsedLat,
+        p_longitude: parsedLng,
+        p_radius_meters: parsedRadius,
+        p_min_lat: shape === 'rectangle' ? parsedLat - deltaLat : null,
+        p_max_lat: shape === 'rectangle' ? parsedLat + deltaLat : null,
+        p_min_lng: shape === 'rectangle' ? parsedLng - deltaLng : null,
+        p_max_lng: shape === 'rectangle' ? parsedLng + deltaLng : null,
         p_enabled: enabled,
         p_location_name: locationName,
       });
@@ -121,10 +128,10 @@ export default function AdminGeofenceTab() {
       const cfg = data as GeofenceConfig;
       setSaved(cfg);
       setLocationName(cfg.location_name);
-      setLat(cfg.latitude);
-      setLng(cfg.longitude);
+      setLat(Number(cfg.latitude));
+      setLng(Number(cfg.longitude));
       setShape(cfg.shape);
-      setRadius(cfg.radius_meters);
+      setRadius(Number(cfg.radius_meters));
       setEnabled(cfg.enabled);
       notify('Geofence reset to PSCMR College of Engineering & Technology, Vijayawada.', 'success');
     } finally {

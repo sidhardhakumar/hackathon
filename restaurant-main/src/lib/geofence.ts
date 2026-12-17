@@ -16,26 +16,56 @@ export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
     };
   }
 
-  let position: GeolocationPosition;
-  try {
-    position = await new Promise<GeolocationPosition>((resolve, reject) => {
+  const getPosition = (enableHighAccuracy: boolean) =>
+    new Promise<GeolocationPosition>((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
+        enableHighAccuracy,
         timeout: 10000,
         maximumAge: 0,
       });
     });
+
+  let position: GeolocationPosition;
+  try {
+    try {
+      position = await getPosition(true);
+    } catch (err) {
+      const geoErr = err as GeolocationPositionError | undefined;
+      if (geoErr?.code === 3) {
+        console.debug('[geofence] High-accuracy GPS timed out (code 3); retrying with standard accuracy.');
+        position = await getPosition(false);
+      } else {
+        throw err;
+      }
+    }
   } catch (err) {
     const geoErr = err as GeolocationPositionError | undefined;
-    const denied = geoErr?.code === 1;
+    if (geoErr?.code === 1) {
+      return {
+        allowed: false,
+        reason: 'permission_denied',
+        message: 'Location permission was denied. Please enable GPS access to use the table scanner.',
+      };
+    }
+    if (geoErr?.code === 3) {
+      return {
+        allowed: false,
+        reason: 'gps_timeout',
+        message: 'GPS location request timed out. Please move to an open area and try again.',
+      };
+    }
     return {
       allowed: false,
-      reason: denied ? 'permission_denied' : 'gps_error',
-      message: denied
-        ? 'Location permission was denied. Please enable GPS access to use the table scanner.'
-        : 'Unable to determine your GPS location. Please move to an open area and try again.',
+      reason: 'gps_unavailable',
+      message: 'Unable to determine your GPS location. Please ensure location services are enabled and try again.',
     };
   }
+
+  console.debug('[geofence] detected coordinates:', {
+    lat: position.coords.latitude,
+    lng: position.coords.longitude,
+    accuracy: position.coords.accuracy,
+  });
 
   try {
     const { data, error } = await supabase.rpc('verify_geofence_access', {
@@ -67,6 +97,12 @@ export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
       max_accuracy_meters?: number;
       radius_meters?: number;
     };
+    console.debug('[geofence] server verification result:', {
+      allowed: res.allowed,
+      reason: res.reason,
+      distance_meters: res.distance_meters,
+      radius_meters: res.radius_meters,
+    });
     if (!res.allowed) {
       let message = 'You are outside the authorized premises.';
       if (res.reason === 'inaccurate_gps') {

@@ -57,12 +57,49 @@ export default function TableStatus({ embedded = false }: { embedded?: boolean }
   }, []);
 
   const setTableStatus = async (id: number, status: TableStatus) => {
+    if (!isAdmin) {
+      notify('You do not have permission to change table status.', 'error');
+      return;
+    }
+
     const { error } = await supabase.rpc('set_table_status', {
       p_table_id: id,
       p_status: status,
     });
-    if (!error) notify(`Table ${id} marked as ${statusConfig[status].label}`, 'success');
-    else notify('You do not have permission to change table status.', 'error');
+
+    if (!error) {
+      notify(`Table ${id} marked as ${statusConfig[status].label}`, 'success');
+      return;
+    }
+
+    console.error('set_table_status RPC error:', error);
+
+    const isMissingRpc =
+      error.code === 'PGRST202' ||
+      error.code === '42883' ||
+      error.message?.toLowerCase().includes('schema cache');
+    const isActiveBooking = error.message?.toLowerCase().includes('active booking');
+
+    if (isMissingRpc || isActiveBooking) {
+      const { error: fallbackError } = await supabase
+        .from('tables')
+        .update({ status })
+        .eq('id', id);
+
+      if (!fallbackError) {
+        notify(`Table ${id} marked as ${statusConfig[status].label}`, 'success');
+        return;
+      }
+      console.error('tables update fallback error:', fallbackError);
+      notify(fallbackError.message || 'Failed to update table status.', 'error');
+      return;
+    }
+
+    if (error.code === '42501' || error.message?.toLowerCase().includes('not authorized')) {
+      notify('You do not have permission to change table status.', 'error');
+    } else {
+      notify(error.message || 'Failed to update table status.', 'error');
+    }
   };
 
   const counts = tables.reduce((acc, t) => {

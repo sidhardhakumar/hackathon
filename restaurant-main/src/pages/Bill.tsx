@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { encryptForAdminIfConfigured, fetchOrderDetails, getBillRealtimeTopic } from '@/lib/orders';
-import BillSplitPanel, { type SplitAllocation } from '@/components/BillSplitPanel';
 import { liveCheckout, openCheckout } from '@/lib/razorpay';
 import { getOrderAccessToken } from '@/lib/crypto';
 import type { Order, OrderItem } from '@/lib/types';
@@ -26,8 +26,11 @@ export default function Bill() {
   const [loading, setLoading] = useState(true);
   const [paymentReference, setPaymentReference] = useState<string>('');
   const [paying, setPaying] = useState(false);
-  const [allocation, setAllocation] = useState<SplitAllocation | null>(null);
   const [paid, setPaid] = useState(false);
+  const [itemRatings, setItemRatings] = useState<Record<string, number>>({});
+  const [itemComments, setItemComments] = useState<Record<string, string>>({});
+  const [submittedReviews, setSubmittedReviews] = useState<Record<string, boolean>>({});
+  const [submittingReviewId, setSubmittingReviewId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!orderId) {
@@ -42,17 +45,13 @@ export default function Bill() {
       refreshing = true;
       const token = getOrderAccessToken(orderId);
       try {
-        const [details, bill] = await Promise.all([
-          fetchOrderDetails(orderId, token),
-          supabase.rpc('get_bill_allocation', { p_order_id: orderId, p_token: token ?? null }),
-        ]);
+        const details = await fetchOrderDetails(orderId, token);
         if (!mounted) return;
         if (details) {
           setOrder(details.order);
           setPaid(details.order.payment_status === 'paid');
           setItems(details.items);
         }
-        if (bill.data && !bill.error) setAllocation(bill.data as SplitAllocation);
       } finally {
         refreshing = false;
         if (mounted) setLoading(false);
@@ -127,42 +126,31 @@ export default function Bill() {
     notify(t('bill_cash_recorded'), 'success');
   };
 
-  const handleSplit = async (count: number, amounts: number[] | null) => {
-    if (!order || paying) return;
-    const token = getOrderAccessToken(order.id);
-    if (!token) return;
-    setPaying(true);
-    try {
-      const { data, error } = await supabase.rpc('create_bill_splits', {
-        p_order_id: order.id, p_token: token, p_count: count, p_custom_amounts: amounts,
-      });
-      if (error || !data) throw new Error();
-      setAllocation(data as SplitAllocation);
-    } catch {
-      notify(t('bill_split_error'), 'error');
-    } finally {
-      setPaying(false);
+  const handleSubmitItemReview = async (item: OrderItem) => {
+    if (!order || order.payment_status !== 'paid') return;
+    const rating = itemRatings[item.id] ?? 0;
+    if (rating < 1 || rating > 5) {
+      notify('Please select a star rating (1–5) before submitting.', 'info');
+      return;
     }
-  };
-
-  const handleCheckout = async (splitId?: string) => {
-    if (!order || paying) return;
-    const accessToken = getOrderAccessToken(order.id);
-    if (!accessToken) return;
-    setPaying(true);
+    setSubmittingReviewId(item.id);
     try {
-      if (await openCheckout(order.id, accessToken, splitId)) {
-        const details = await fetchOrderDetails(order.id, accessToken);
-        if (details) {
-          setOrder(details.order);
-          setPaid(details.order.payment_status === 'paid');
-        }
-        if (details?.order.payment_status !== 'paid') notify(t('bill_payment_pending'), 'info');
+      const paymentId = order.razorpay_payment_id || order.id;
+      const { error } = await supabase.from('customer_feedback').insert({
+        order_id: order.id,
+        rating,
+        comment: `[${item.item_name}] ${itemComments[item.id]?.trim() || 'Rated after payment'} (payment: ${paymentId})`,
+        customer_name: order.customer_name || 'Guest',
+      });
+      if (error) {
+        console.error('Review insert error:', error);
+        notify('Could not submit review right now.', 'error');
+        return;
       }
-    } catch {
-      notify(t('bill_checkout_unavailable'), 'error');
+      setSubmittedReviews((prev) => ({ ...prev, [item.id]: true }));
+      notify(`Thank you for rating ${item.item_name}!`, 'success');
     } finally {
-      setPaying(false);
+      setSubmittingReviewId(null);
     }
   };
 
@@ -210,6 +198,24 @@ export default function Bill() {
         <div>
           <p className="text-zinc-500 mb-4">Bill not found.</p>
           <Link to="/menu" className="text-brand-500 underline">Back to menu</Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (order.status !== 'served' && order.status !== 'done') {
+    return (
+      <div className="pt-20 min-h-screen flex items-center justify-center text-center px-4">
+        <div className="max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4">
+          <p className="text-zinc-700 dark:text-zinc-200 font-medium" role="status">
+            Your bill will be available once your order is served.
+          </p>
+          <Link
+            to={`/track/${order.id}`}
+            className="inline-block rounded-xl bg-brand-600 hover:bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white transition"
+          >
+            Track Order
+          </Link>
         </div>
       </div>
     );
@@ -353,23 +359,13 @@ export default function Bill() {
               >
                 Cash at Counter
               </button>
-              {getOrderAccessToken(order.id) && allocation && allocation.splits.length === 0 && (
-                <button
-                  type="button"
-                  onClick={() => void handleCheckout()}
-                  disabled={paying}
-                  className="rounded-xl border border-zinc-300 dark:border-zinc-700 px-5 py-3 text-sm font-semibold text-zinc-700 dark:text-zinc-200 disabled:opacity-50"
-                >
-                  {paying ? t('bill_payment_pending') : t(liveCheckout ? 'bill_pay_now_live' : 'bill_pay_now_test')}
-                </button>
-              )}
             </div>
             <p className="text-xs text-zinc-500">
               UPI ID: <span className="font-mono font-semibold">9347722858@ibl</span> · Status:{' '}
               {order.payment_method === 'cash' ? 'Cash Pending' : 'Awaiting Verification'}
             </p>
           </motion.div>
-        ) : !paid && allocation?.splits.length ? null : !paid ? (
+        ) : !paid ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -465,11 +461,84 @@ export default function Bill() {
           </motion.div>
         )}
 
-        {allocation && (allocation.splits.length > 0 || (!isStaff && order.payment_status === 'pending')) && (
-          <BillSplitPanel allocation={allocation} busy={paying}
-            canPay={order.status !== 'cancelled' && !paid && order.payment_status !== 'refunded' && !!getOrderAccessToken(order.id)}
-            onSplit={(count, amounts) => void handleSplit(count, amounts)}
-            onPay={(splitId) => void handleCheckout(splitId)} />
+        {paid && order.payment_status === 'paid' && items.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-6 bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-zinc-200 dark:border-zinc-800 space-y-4 print:hidden"
+          >
+            <div>
+              <h3 className="font-semibold text-zinc-900 dark:text-white">Rate Your Dishes</h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Verified order #{order.invoice_number} · Unlocked after payment
+              </p>
+            </div>
+            <div className="space-y-4">
+              {items.map((item) => {
+                const currentRating = itemRatings[item.id] ?? 0;
+                const isSubmitted = !!submittedReviews[item.id];
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-sm text-zinc-900 dark:text-white">
+                        {item.item_name}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            disabled={isSubmitted}
+                            onClick={() =>
+                              setItemRatings((prev) => ({ ...prev, [item.id]: star }))
+                            }
+                            aria-label={`Rate ${item.item_name} ${star} stars`}
+                            className="p-0.5 disabled:opacity-60"
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                star <= currentRating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-zinc-300 dark:text-zinc-600'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {!isSubmitted ? (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={itemComments[item.id] ?? ''}
+                          onChange={(e) =>
+                            setItemComments((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          placeholder="Optional comment..."
+                          className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-1.5 text-xs text-zinc-900 dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          disabled={submittingReviewId === item.id || currentRating === 0}
+                          onClick={() => void handleSubmitItemReview(item)}
+                          className="rounded-lg bg-brand-600 hover:bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          {submittingReviewId === item.id ? 'Saving...' : 'Submit'}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                        Review submitted — thank you!
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
         )}
 
         {paid && getOrderAccessToken(order.id) && (

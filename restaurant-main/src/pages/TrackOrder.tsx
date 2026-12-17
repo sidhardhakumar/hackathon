@@ -13,6 +13,7 @@ import {
   Receipt, Home,
 } from 'lucide-react';
 import LiveOrderTracker from '@/components/LiveOrderTracker';
+import { getLatestSyncedOrderStatus, subscribeOrderStatusUpdates } from '@/lib/orderSync';
 
 const statusSteps: { key: OrderStatus; label: string; icon: typeof CheckCircle2 }[] = [
   { key: 'received', label: 'Order Received', icon: CheckCircle2 },
@@ -30,6 +31,21 @@ export default function TrackOrder() {
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [history, setHistory] = useState<{ status: string; recorded_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncedDemoStatus, setSyncedDemoStatus] = useState<OrderStatus>(
+    () => getLatestSyncedOrderStatus(undefined, 1) ?? 'received'
+  );
+
+  useEffect(() => {
+    return subscribeOrderStatusUpdates((event) => {
+      if (orderId && event.orderId === orderId) {
+        setOrder((prev) => (prev ? { ...prev, status: event.status } : prev));
+      } else if (order && event.tableNumber === order.table_id) {
+        setOrder((prev) => (prev ? { ...prev, status: event.status } : prev));
+      } else if (!orderId) {
+        setSyncedDemoStatus(event.status);
+      }
+    });
+  }, [orderId, order?.table_id]);
 
   useEffect(() => {
     if (!orderId) {
@@ -108,7 +124,7 @@ export default function TrackOrder() {
               Live Order Status Preview · Ticket #2048
             </p>
           </div>
-          <LiveOrderTracker status="received" ticketLabel="Ticket #2048" showDemoControls />
+          <LiveOrderTracker status={syncedDemoStatus} ticketLabel="Ticket #2048" showDemoControls={false} />
         </div>
       </div>
     );
@@ -177,7 +193,7 @@ export default function TrackOrder() {
             <LiveOrderTracker
               status={order.status}
               ticketLabel={`Ticket #${order.id.slice(0, 4).toUpperCase()}`}
-              showDemoControls
+              showDemoControls={false}
             />
           </div>
         )}
@@ -223,33 +239,48 @@ export default function TrackOrder() {
         </motion.div>
 
         {/* Action buttons */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          {order.status !== 'cancelled' && (order.payment_status === 'pending' || order.payment_status === 'partially_paid') && (
-            <button
-              onClick={() => navigate(`/bill/${order.id}`)}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 text-white font-semibold shadow-lg shadow-brand-500/30 hover:scale-[1.02] transition-all"
-            >
-              <Receipt className="w-5 h-5" />
-              {t('track_view_bill')}
-            </button>
-          )}
-          {(order.payment_status === 'paid' || order.payment_status === 'refunded') && (
-            <Link
-              to={`/bill/${order.id}`}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500 text-white font-semibold hover:scale-[1.02] transition-all"
-            >
-              <Receipt className="w-5 h-5" />
-              {t('track_view_bill')}
-            </Link>
-          )}
-          <Link
-            to="/menu"
-            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition"
-          >
-            <Home className="w-5 h-5" />
-            {t('track_back_menu')}
-          </Link>
-        </div>
+        {(() => {
+          const isBillAvailable = order.status === 'served' || order.status === 'done';
+          return (
+            <div className="space-y-3">
+              {order.status !== 'cancelled' && !isBillAvailable && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 px-4 py-3 text-sm text-zinc-600 dark:text-zinc-300 text-center"
+                >
+                  Your bill will be available once your order is served.
+                </div>
+              )}
+              <div className="flex flex-col sm:flex-row gap-3">
+                {isBillAvailable && order.status !== 'cancelled' && (order.payment_status === 'pending' || order.payment_status === 'partially_paid') && (
+                  <button
+                    onClick={() => navigate(`/bill/${order.id}`)}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 text-white font-semibold shadow-lg shadow-brand-500/30 hover:scale-[1.02] transition-all"
+                  >
+                    <Receipt className="w-5 h-5" />
+                    {t('track_view_bill')}
+                  </button>
+                )}
+                {isBillAvailable && (order.payment_status === 'paid' || order.payment_status === 'refunded') && (
+                  <Link
+                    to={`/bill/${order.id}`}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500 text-white font-semibold hover:scale-[1.02] transition-all"
+                  >
+                    <Receipt className="w-5 h-5" />
+                    {t('track_view_bill')}
+                  </Link>
+                )}
+                <Link
+                  to="/menu"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition"
+                >
+                  <Home className="w-5 h-5" />
+                  {t('track_back_menu')}
+                </Link>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

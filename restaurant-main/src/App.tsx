@@ -1,11 +1,11 @@
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { CartProvider } from '@/context/CartContext';
 import { ToastProvider } from '@/context/ToastContext';
-import { AuthProvider } from '@/context/AuthContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -16,8 +16,8 @@ const Checkin = lazy(() => import('@/pages/Checkin'));
 const SelectTable = lazy(() => import('@/pages/SelectTable'));
 const TrackOrder = lazy(() => import('@/pages/TrackOrder'));
 const Bill = lazy(() => import('@/pages/Bill'));
-const TableStatus = lazy(() => import('@/pages/TableStatus'));
 const AdminLogin = lazy(() => import('@/pages/AdminLogin'));
+const ChefLogin = lazy(() => import('@/pages/ChefLogin'));
 const About = lazy(() => import('@/pages/About'));
 const Help = lazy(() => import('@/pages/Help'));
 const Contact = lazy(() => import('@/pages/Contact'));
@@ -35,6 +35,26 @@ function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return null;
+}
+
+function AdminRouteGuard({ children }: { children: React.ReactNode }) {
+  const { isAdmin, isStaff, loading } = useAuth();
+  if (loading) return <RouteLoading />;
+  if (isAdmin) return <>{children}</>;
+  if (isStaff) {
+    console.warn('[AdminRouteGuard] Redirecting non-admin staff to /chef');
+    return <Navigate to="/chef" replace />;
+  }
+  console.warn('[AdminRouteGuard] Redirecting unauthenticated user to /admin/login');
+  return <Navigate to="/admin/login" replace />;
+}
+
+function ChefRouteGuard({ children }: { children: React.ReactNode }) {
+  const { isStaff, loading } = useAuth();
+  if (loading) return <RouteLoading />;
+  if (isStaff) return <>{children}</>;
+  console.warn('[ChefRouteGuard] Redirecting unauthenticated user to /chef/login');
+  return <Navigate to="/chef/login" replace />;
 }
 
 function AnimatedRoutes() {
@@ -63,9 +83,9 @@ function AnimatedRoutes() {
           <Route path="/track" element={<TrackOrder />} />
           <Route path="/track/:orderId" element={<TrackOrder />} />
           <Route path="/bill/:orderId" element={<Bill />} />
-          <Route path="/chef" element={<ChefDashboard />} />
-          <Route path="/tables" element={<TableStatus />} />
-          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/chef/login" element={<ChefLogin />} />
+          <Route path="/chef" element={<ChefRouteGuard><ChefDashboard /></ChefRouteGuard>} />
+          <Route path="/admin" element={<AdminRouteGuard><AdminDashboard /></AdminRouteGuard>} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/about" element={<About />} />
           <Route path="/help" element={<Help />} />

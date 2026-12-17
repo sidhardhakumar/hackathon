@@ -5,7 +5,7 @@ import { useCart } from '@/context/CartContext';
 import { formatCurrency, calcTotals } from '@/lib/format';
 import { useToast } from '@/context/ToastContext';
 import { supabase } from '@/lib/supabase';
-import { saveOrderAccessToken } from '@/lib/crypto';
+import { getOrderAccessToken, saveOrderAccessToken } from '@/lib/crypto';
 import { useCallback, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import OrderSuccessOverlay from '@/components/OrderSuccessOverlay';
@@ -46,15 +46,30 @@ export default function Cart() {
         quantity: ci.quantity,
       }));
 
-      const { data, error } = await supabase.rpc('place_order_secure', {
+      const lastOrderId = localStorage.getItem('lastOrderId');
+      const existingToken = lastOrderId ? getOrderAccessToken(lastOrderId) : null;
+
+      let { data, error } = await supabase.rpc('place_order_secure', {
         p_table_id: tableId,
         p_customer_name: customerName,
         p_special_instructions: instructions,
         p_items: orderItems,
         p_hold_token: sessionStorage.getItem('spicy-table-hold'),
+        p_existing_order_id: lastOrderId ?? null,
+        p_access_token: existingToken ?? null,
       });
 
-      const result = data as { order_id?: string; access_token?: string } | null;
+      if (error && (error.code === 'PGRST202' || error.message?.includes('schema cache'))) {
+        ({ data, error } = await supabase.rpc('place_order_secure', {
+          p_table_id: tableId,
+          p_customer_name: customerName,
+          p_special_instructions: instructions,
+          p_items: orderItems,
+          p_hold_token: sessionStorage.getItem('spicy-table-hold'),
+        }));
+      }
+
+      const result = data as { order_id?: string; access_token?: string; appended?: boolean } | null;
       const orderId = result?.order_id;
       const accessToken = result?.access_token;
 
@@ -68,7 +83,12 @@ export default function Cart() {
       localStorage.setItem('lastOrderId', orderId);
       sessionStorage.removeItem('spicy-table-hold');
       clear();
-      notify('Order placed! The kitchen has been notified.', 'success');
+      notify(
+        result?.appended
+          ? 'Items added to your running bill!'
+          : 'Order placed! The kitchen has been notified.',
+        'success',
+      );
       setConfirmedOrderId(orderId);
     } catch {
       notify('Something went wrong. Please try again.', 'error');

@@ -46,7 +46,6 @@ export default function Footer() {
           <div>
             <h4 className="text-white font-semibold mb-4 text-sm uppercase tracking-wider">Dashboards</h4>
             <ul className="space-y-2 text-sm">
-              <li><Link to="/tables" className="hover:text-brand-400 transition">Table Status</Link></li>
               <li><Link to="/chef" className="hover:text-brand-400 transition">Chef Dashboard</Link></li>
               <li><Link to="/admin" className="hover:text-brand-400 transition">Admin Panel</Link></li>
             </ul>

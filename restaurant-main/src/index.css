@@ -24,13 +24,17 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
   font-family: 'Inter', system-ui, sans-serif;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  overflow-x: hidden;
+  touch-action: manipulation;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 ::-webkit-scrollbar {
@@ -86,11 +90,7 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-@layer base {
-  nav {
-    border-bottom: 1px solid #004D4D;
-  }
-  button:not([role="switch"]) {
-    border: 1px solid #004D4D;
-  }
+.gpu-accelerated {
+  transform: translateZ(0);
+  will-change: transform, opacity;
 }

@@ -197,12 +197,9 @@ export default function LiveOrderTracker({
                   const active = i === currentIndex;
                   const Icon = stage.icon;
                   return (
-                    <button
+                    <div
                       key={stage.key}
-                      type="button"
-                      onClick={() => setActiveStageKey(stage.key)}
-                      className="flex flex-col items-center gap-2 z-10 group focus:outline-none"
-                      title={`Preview ${stage.label}`}
+                      className="flex flex-col items-center gap-2 z-10"
                     >
                       <motion.div
                         animate={{ scale: active ? 1.15 : 1 }}
@@ -210,7 +207,7 @@ export default function LiveOrderTracker({
                         className={`w-12 h-12 rounded-full flex items-center justify-center border-2 transition-colors ${
                           done
                             ? 'bg-brand-500 border-brand-500 text-white shadow-md shadow-brand-500/25'
-                            : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-400 group-hover:border-brand-400'
+                            : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-400'
                         } ${active ? 'ring-4 ring-brand-500/20' : ''}`}
                       >
                         <Icon className="w-5 h-5" />
@@ -224,7 +221,7 @@ export default function LiveOrderTracker({
                       >
                         {stage.label}
                       </span>
-                    </button>
+                    </div>
                   );
                 })}
               </div>

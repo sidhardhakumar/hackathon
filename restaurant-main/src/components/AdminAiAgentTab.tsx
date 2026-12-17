@@ -42,7 +42,7 @@ export default function AdminAiAgentTab() {
   const [focus, setFocus] = useState<InsightFocus>('overview');
   const [askingAi, setAskingAi] = useState(false);
   const [insight, setInsight] = useState<InsightResult | null>(null);
-  const [aiError, setAiError] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
 
   // Expense form with explicit confirmation
@@ -98,14 +98,17 @@ export default function AdminAiAgentTab() {
     e.preventDefault();
     if (askingAi) return;
     setAskingAi(true);
-    setAiError(false);
+    setAiError(null);
     setInsight(null);
     try {
       const result = await supabase.functions.invoke('admin-ai-insights', { body: { days, focus } });
-      if (result.error || !result.data) throw new Error();
+      if (result.error) throw result.error;
+      if (!result.data) throw new Error(ta('ai_unavailable'));
       setInsight(result.data as InsightResult);
-    } catch {
-      setAiError(true);
+    } catch (err) {
+      console.error('admin-ai-insights failed:', err);
+      const message = err instanceof Error && err.message ? err.message : ta('ai_unavailable');
+      setAiError(message);
     } finally {
       setAskingAi(false);
     }
@@ -321,7 +324,7 @@ export default function AdminAiAgentTab() {
             {ta(askingAi ? 'ai_loading' : 'ai_run')}
           </button>
         </form>
-        {aiError && <p className="mt-3 text-red-600" role="alert">{ta('ai_unavailable')}</p>}
+        {aiError && <p className="mt-3 text-red-600" role="alert">{aiError}</p>}
         {insight && (
           <div className="mt-4 space-y-2 text-sm" role="status">
             <p>{new Date(insight.starts_at).toLocaleDateString(undefined, { timeZone: 'Asia/Kolkata' })} – {new Date(insight.ends_at).toLocaleDateString(undefined, { timeZone: 'Asia/Kolkata' })}</p>

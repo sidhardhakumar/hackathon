@@ -1,5 +1,5 @@
 import { adminSession } from '../_shared/adminSession.ts';
-import { parseBody, paymentEndpoint, rawBody, RequestError, secret } from '../_shared/razorpay.ts';
+import { parseBody, paymentEndpoint, rawBody, RequestError } from '../_shared/razorpay.ts';
 
 const recommendations = ['staff_peak', 'prep_popular', 'review_feedback', 'collect_more'] as const;
 type Recommendation = typeof recommendations[number];
@@ -25,14 +25,15 @@ Deno.serve(paymentEndpoint(async (request) => {
   let recommendation: Recommendation = feedback.severe > 0 ? 'review_feedback'
     : focus === 'popular' ? 'prep_popular' : hours.length ? 'staff_peak' : 'collect_more';
   let source = 'database';
-  if (Deno.env.get('GEMINI_API_KEY')) {
+  const geminiKey = Deno.env.get('GEMINI_API_KEY')?.trim();
+  if (geminiKey) {
     try {
       // Send classifications and counts, without admin-entered text, dish names or review text.
       const signals = { focus, orderCount: orders, busiestHour: hours[0], daysWithOrders: series.length,
         topItemQuantities: items.map((item: { quantity: number }) => item.quantity), feedback };
       const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': secret('GEMINI_API_KEY') },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
         body: JSON.stringify({
           contents: [{ parts: [{ text: 'Select one recommendation code from ' + recommendations.join(', ')
             + ' using the restaurant metrics. Return only the code. Metrics: ' + JSON.stringify(signals) }] }],
@@ -47,9 +48,13 @@ Deno.serve(paymentEndpoint(async (request) => {
           recommendation = candidate;
           source = 'gemini';
         }
-      } else await response.body?.cancel();
-    } catch {
+      } else {
+        const errText = await response.text();
+        console.error('admin-ai-insights Gemini API error:', response.status, errText);
+      }
+    } catch (err) {
       // The database recommendation remains available when the AI provider fails.
+      console.error('admin-ai-insights Gemini request failed:', err);
     }
   }
 

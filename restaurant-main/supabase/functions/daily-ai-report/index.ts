@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const geminiKey = Deno.env.get('GEMINI_API_KEY');
+    const geminiKey = Deno.env.get('GEMINI_API_KEY')?.trim();
     if (!geminiKey) {
       return new Response(JSON.stringify({ error: 'GEMINI_API_KEY not configured' }), {
         status: 500,
@@ -97,16 +97,25 @@ Return valid JSON with two keys:
 - "voice_script": natural, friendly 30-second spoken morning briefing script.`;
 
     const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { responseMimeType: 'application/json' },
         }),
       }
     );
+
+    if (!geminiRes.ok) {
+      const errText = await geminiRes.text();
+      console.error('daily-ai-report Gemini API error:', geminiRes.status, errText);
+      return new Response(JSON.stringify({ error: `Gemini API error (${geminiRes.status}): ${errText}` }), {
+        status: 502,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const geminiJson = await geminiRes.json();
     const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';

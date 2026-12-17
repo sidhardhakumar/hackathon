@@ -2,6 +2,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
+import { publishOrderStatusUpdate } from '@/lib/orderSync';
 import type { Order, OrderItem, OrderStatus } from '@/lib/types';
 import { timeAgo, formatCurrency } from '@/lib/format';
 import { useToast } from '@/context/ToastContext';
@@ -10,7 +11,7 @@ import {
   Flame, ListOrdered, Settings2, AlertTriangle, Volume2,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { Link } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 
 const statusFlow: OrderStatus[] = ['received', 'preparing', 'ready', 'served'];
 
@@ -24,6 +25,7 @@ const statusConfig: Record<Exclude<OrderStatus, 'cancelled'>, { label: string; c
 type ChefOrder = Order & {
   items?: OrderItem[];
   fifo_rank?: number | null;
+  selected_seats?: number[];
 };
 
 interface KitchenStatePayload {
@@ -110,7 +112,38 @@ export default function ChefDashboard() {
       if (!mountedRef.current) return;
 
       if (error || !data) {
-        notify('Could not load kitchen orders. Please retry.', 'error');
+        if (error) {
+          console.error('Chef orders fetch failed:', {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          });
+        }
+
+        const { data: fallbackOrders, error: fallbackError } = await supabase
+          .from('orders')
+          .select('id, table_id, customer_name, status, payment_status, payment_method, subtotal, gst, grand_total, special_instructions, created_at, order_items(id, name, quantity, price)')
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: true });
+
+        if (!mountedRef.current) return;
+
+        if (fallbackError || !fallbackOrders) {
+          const errMsg = fallbackError?.message || error?.message || 'Please retry.';
+          notify(`Could not load kitchen orders: ${errMsg}`, 'error');
+          return;
+        }
+
+        const mapped = (fallbackOrders as (Order & { order_items?: OrderItem[] })[]).map((o) => ({
+          ...o,
+          items: o.order_items ?? [],
+        }));
+        const active = mapped.filter((o) => o.status !== 'served' && o.status !== 'done');
+        const served = mapped.filter((o) => o.status === 'served' || o.status === 'done').slice(-40).reverse();
+        setActiveCount(active.length);
+        setActiveOrders(active);
+        setServedOrders(served);
         return;
       }
 
@@ -199,6 +232,11 @@ export default function ChefDashboard() {
       return;
     }
 
+    publishOrderStatusUpdate({
+      orderId: order.id,
+      tableNumber: order.table_id,
+      status: nextStatus,
+    });
     notify(`Order for Table ${order.table_id} → ${statusConfig[nextStatus].label}`, 'success');
     void loadOrders();
   };
@@ -246,22 +284,7 @@ export default function ChefDashboard() {
   const loadPercent = Math.min(100, Math.round((activeCount / Math.max(peakLimit, 1)) * 100));
 
   if (!authLoading && !isStaff) {
-    return (
-      <div className="pt-20 min-h-screen bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center px-4">
-        <div className="text-center max-w-sm">
-          <div className="w-20 h-20 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-6">
-            <Lock className="w-10 h-10 text-zinc-300 dark:text-zinc-600" />
-          </div>
-          <h2 className="font-display text-xl font-bold text-zinc-900 dark:text-white mb-2">Staff Access Required</h2>
-          <p className="text-zinc-500 dark:text-zinc-400 mb-6 text-sm">
-            The Chef Dashboard is restricted to restaurant staff. Please sign in with your staff account.
-          </p>
-          <Link to="/admin/login" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-brand-500 text-white font-semibold hover:scale-105 transition-all">
-            <Lock className="w-4 h-4" /> Staff Login
-          </Link>
-        </div>
-      </div>
-    );
+    return <Navigate to="/chef/login" replace />;
   }
 
   return (
@@ -478,6 +501,13 @@ export default function ChefDashboard() {
                           <Hash className="w-3.5 h-3.5" />
                           Table {order.table_id}
                         </span>
+                        {Array.isArray(order.selected_seats) && order.selected_seats.length > 0 && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-semibold shrink-0">
+                            {order.selected_seats.length === 1
+                              ? `Seat ${order.selected_seats[0]}`
+                              : `Seats ${order.selected_seats.join(', ')}`}
+                          </span>
+                        )}
                         <span className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{order.customer_name}</span>
                       </div>
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold text-white shrink-0 ${cfg.color}`}>

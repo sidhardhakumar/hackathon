@@ -26,7 +26,6 @@ export default function Checkin({ onCheckin }: Props) {
   const [selectedSeats, setSelectedSeats] = useState<number[]>([]);
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
-  const [dob, setDob] = useState('');
   const [loading, setLoading] = useState(false);
   const [showIntro, setShowIntro] = useState(false);
   const [introDataReady, setIntroDataReady] = useState(false);
@@ -122,6 +121,11 @@ export default function Checkin({ onCheckin }: Props) {
       .channel(`checkin-seats-${table}`)
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'seat_reservations', filter: `table_id=eq.${table}` },
+        () => { void refreshSeats(); }
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'checkins', filter: `table_id=eq.${table}` },
         () => { void refreshSeats(); }
       )
@@ -140,6 +144,7 @@ export default function Checkin({ onCheckin }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     const trimmedName = name.trim();
@@ -153,16 +158,6 @@ export default function Checkin({ onCheckin }: Props) {
     }
     if (!/^\d{10}$/.test(mobile)) {
       setError('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-    const now = new Date();
-    const today = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, '0'),
-      String(now.getDate()).padStart(2, '0'),
-    ].join('-');
-    if (dob && (dob < '1900-01-01' || dob > today)) {
-      setError('Please enter a date of birth between January 1, 1900 and today.');
       return;
     }
     if (!table) {
@@ -217,21 +212,43 @@ export default function Checkin({ onCheckin }: Props) {
 
       const e2eePayload = await encryptForAdminIfConfigured({
         mobile,
-        dob: dob || null,
+        dob: null,
         table_id: table,
         checked_in_at: new Date().toISOString(),
       });
 
-      const { data: hold, error: rpcError } = await supabase.rpc('check_in_customer', {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${table}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+      const baseRpcParams = {
         p_table_id: table,
         p_customer_name: trimmedName,
         p_mobile: mobile,
-        p_dob: dob || null,
+        p_dob: null,
         p_e2ee_payload: e2eePayload,
         p_selected_seats: selectedSeats,
+      };
+
+      let { data: hold, error: rpcError } = await supabase.rpc('check_in_customer', {
+        ...baseRpcParams,
+        p_idempotency_key: idempotencyKey,
       });
 
+      if (
+        rpcError &&
+        (rpcError.code === 'PGRST202' ||
+          /schema cache|PGRST202|function .*check_in_customer.* does not exist/i.test(rpcError.message || ''))
+      ) {
+        console.warn('check_in_customer with p_idempotency_key failed (PGRST202/schema cache), retrying without it:', rpcError);
+        const fallbackRes = await supabase.rpc('check_in_customer', baseRpcParams);
+        hold = fallbackRes.data;
+        rpcError = fallbackRes.error;
+      }
+
       if (rpcError) {
+        console.error('check_in_customer RPC error:', rpcError);
         setShowIntro(false);
         const msg = rpcError.message || '';
         let seatConflictMessage = 'That seat was just taken. Please refresh the page and select an available seat.';
@@ -277,7 +294,7 @@ export default function Checkin({ onCheckin }: Props) {
           : /Table not found/i.test(msg) ? 'That table doesn\'t exist. Please scan the QR code again.'
           : /function .*check_in_customer.* does not exist|schema cache|PGRST202/i.test(msg)
             ? 'The check-in service is not ready. Please contact restaurant staff.'
-            : 'Check-in failed. Please try again or ask restaurant staff for help.'
+            : msg || 'Check-in failed. Please try again or ask restaurant staff for help.'
         );
         return;
       }
@@ -382,21 +399,6 @@ export default function Checkin({ onCheckin }: Props) {
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   placeholder="10-digit number"
-                  className="w-full pl-10 pr-3 py-2.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-transparent focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-sm text-zinc-900 dark:text-white transition"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5 block">
-                Date of Birth (optional)
-              </label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-                <input
-                  type="date"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
                   className="w-full pl-10 pr-3 py-2.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-transparent focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-sm text-zinc-900 dark:text-white transition"
                 />
               </div>
