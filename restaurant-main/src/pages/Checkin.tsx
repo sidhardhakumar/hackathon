@@ -101,6 +101,43 @@ export default function Checkin({ onCheckin }: Props) {
     return () => { cancelled = true; };
   }, [tableId, notify]);
 
+  // Realtime seat availability sync while on the Checkin page
+  useEffect(() => {
+    if (!table) return;
+    let active = true;
+    const refreshSeats = async () => {
+      const { data: status, error: statusErr } = await supabase.rpc('get_table_seat_status', {
+        p_table_id: table,
+      });
+      if (!active || statusErr || !status) return;
+      const s = status as { total_seats?: number; occupied_seats?: number[] };
+      if (Array.isArray(s.occupied_seats)) {
+        setOccupiedSeats(s.occupied_seats);
+        setSelectedSeats((prev) => prev.filter((seat) => !s.occupied_seats!.includes(seat)));
+      }
+      if (typeof s.total_seats === 'number') setTotalSeats(s.total_seats);
+    };
+
+    const channel = supabase
+      .channel(`checkin-seats-${table}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'checkins', filter: `table_id=eq.${table}` },
+        () => { void refreshSeats(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tables', filter: `id=eq.${table}` },
+        () => { void refreshSeats(); }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [table]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');

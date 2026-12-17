@@ -59,16 +59,31 @@ export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
       };
     }
 
-    const res = data as { allowed?: boolean; reason?: string; distance_meters?: number };
+    const res = data as {
+      allowed?: boolean;
+      reason?: string;
+      distance_meters?: number;
+      accuracy_meters?: number;
+      max_accuracy_meters?: number;
+      radius_meters?: number;
+    };
     if (!res.allowed) {
+      let message = 'You are outside the authorized premises.';
+      if (res.reason === 'inaccurate_gps') {
+        const acc = res.accuracy_meters != null ? ` (${res.accuracy_meters}m` : '';
+        const maxAcc = res.max_accuracy_meters != null ? ` / max ${res.max_accuracy_meters}m)` : acc ? ')' : '';
+        message = `GPS accuracy is too low${acc}${maxAcc}. Please enable high-accuracy location and try again.`;
+      } else if (res.reason === 'stale_timestamp_replay') {
+        message = 'Location timestamp expired. Please try scanning again.';
+      } else if (res.distance_meters != null) {
+        const radiusInfo = res.radius_meters != null ? ` (permitted radius: ${res.radius_meters}m)` : '';
+        message = `You are ${res.distance_meters}m away from the restaurant${radiusInfo}. Please move closer to check in.`;
+      }
       return {
         allowed: false,
         reason: res.reason ?? 'outside_boundary',
         distanceMeters: res.distance_meters,
-        message:
-          res.reason === 'inaccurate_gps'
-            ? 'GPS accuracy is too low. Please enable high-accuracy location and try again.'
-            : 'You are outside the authorized premises.',
+        message,
       };
     }
 

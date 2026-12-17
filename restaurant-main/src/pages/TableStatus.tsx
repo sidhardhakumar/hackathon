@@ -17,7 +17,7 @@ const statusConfig: Record<TableStatus, { label: string; color: string; bg: stri
   reserved:      { label: 'Reserved',   color: 'text-sky-600 dark:text-sky-400',         bg: 'bg-sky-500',      dot: 'bg-sky-500' },
 };
 
-export default function TableStatus() {
+export default function TableStatus({ embedded = false }: { embedded?: boolean }) {
   const { notify } = useToast();
   const { isAdmin, loading: authLoading } = useAuth();
   const [tables, setTables] = useState<RestaurantTable[]>([]);
@@ -39,6 +39,13 @@ export default function TableStatus() {
       .channel('tables')
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'tables' },
+        async () => {
+          const { data } = await supabase.from('tables').select('*').order('id');
+          if (data) setTables(data as RestaurantTable[]);
+        }
+      )
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'checkins' },
         async () => {
           const { data } = await supabase.from('tables').select('*').order('id');
           if (data) setTables(data as RestaurantTable[]);
@@ -111,7 +118,7 @@ export default function TableStatus() {
 
   if (!authLoading && !isAdmin) {
     return (
-      <div className="pt-20 min-h-screen bg-zinc-50 dark:bg-zinc-950">
+      <div className={embedded ? '' : 'pt-20 min-h-screen bg-zinc-50 dark:bg-zinc-950'}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
             <div>
@@ -187,7 +194,7 @@ export default function TableStatus() {
   }
 
   return (
-    <div className="pt-20 min-h-screen bg-zinc-50 dark:bg-zinc-950">
+    <div className={embedded ? '' : 'pt-20 min-h-screen bg-zinc-50 dark:bg-zinc-950'}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
