@@ -168,7 +168,7 @@ export default function Navbar() {
                 to="/admin/login"
                 className="hidden sm:inline-flex px-4 py-2 rounded-lg bg-gradient-to-r from-brand-500 to-brand-600 text-white text-sm font-semibold shadow-lg shadow-brand-500/30 hover:shadow-brand-500/50 hover:scale-105 transition-all"
               >
-                {t('nav_staff')}
+                Admin
               </Link>
             )}
 
@@ -235,7 +235,7 @@ export default function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-brand-500 text-white text-sm font-semibold mt-2"
                 >
-                  {t('nav_staff_login')}
+                  Admin Login
                 </Link>
               )}
             </div>

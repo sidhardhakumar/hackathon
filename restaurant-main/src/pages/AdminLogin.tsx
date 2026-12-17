@@ -28,7 +28,7 @@ export default function AdminLogin() {
 
     if (!role) {
       await signOut();
-      setError('This account does not have staff permissions.');
+      setError('This account does not have admin permissions.');
       setLoading(false);
       return;
     }
@@ -61,7 +61,7 @@ export default function AdminLogin() {
               <ShieldCheck className="w-8 h-8 text-white" />
             </motion.div>
             <h1 className="font-display text-2xl font-bold text-white">Admin Login</h1>
-            <p className="text-white/60 text-sm mt-1">Staff access only</p>
+            <p className="text-white/60 text-sm mt-1">Admin access only</p>
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
