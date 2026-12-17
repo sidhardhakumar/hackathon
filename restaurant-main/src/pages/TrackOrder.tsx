@@ -12,6 +12,7 @@ import {
   CheckCircle2, ChefHat, Bell, Utensils, Clock,
   Receipt, Home,
 } from 'lucide-react';
+import LiveOrderTracker from '@/components/LiveOrderTracker';
 
 const statusSteps: { key: OrderStatus; label: string; icon: typeof CheckCircle2 }[] = [
   { key: 'received', label: 'Order Received', icon: CheckCircle2 },
@@ -95,6 +96,24 @@ export default function TrackOrder() {
     );
   }
 
+  if (!orderId) {
+    return (
+      <div className="pt-20 min-h-screen">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center mb-8">
+            <h1 className="font-display text-3xl font-bold text-zinc-900 dark:text-white">
+              {t('track_title')}
+            </h1>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1">
+              Live Order Status Preview · Ticket #2048
+            </p>
+          </div>
+          <LiveOrderTracker status="received" ticketLabel="Ticket #2048" showDemoControls />
+        </div>
+      </div>
+    );
+  }
+
   if (!order) {
     return (
       <div className="pt-20 min-h-screen flex items-center justify-center text-center px-4">
@@ -154,45 +173,13 @@ export default function TrackOrder() {
 
         {/* Status tracker */}
         {!isCancelled && (
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-zinc-200 dark:border-zinc-800 mb-6">
-          <div className="relative">
-            {/* Progress line */}
-            <div className="absolute top-6 left-0 right-0 h-1 bg-zinc-200 dark:bg-zinc-800 rounded-full" />
-            <motion.div
-              className="absolute top-6 left-0 h-1 bg-gradient-to-r from-brand-400 to-brand-600 rounded-full"
-              initial={{ width: '0%' }}
-              animate={{ width: `${(currentStepIndex / (statusSteps.length - 1)) * 100}%` }}
-              transition={{ duration: 0.5 }}
+          <div className="mb-6">
+            <LiveOrderTracker
+              status={order.status}
+              ticketLabel={`Ticket #${order.id.slice(0, 4).toUpperCase()}`}
+              showDemoControls
             />
-
-            <div className="relative flex justify-between">
-              {statusSteps.map((step, i) => {
-                const done = i <= currentStepIndex;
-                const active = i === currentStepIndex;
-                return (
-                  <div key={step.key} className="flex flex-col items-center gap-2 z-10">
-                    <motion.div
-                      initial={{ scale: 0.8 }}
-                      animate={{ scale: active ? 1.15 : 1 }}
-                      className={`w-12 h-12 rounded-full flex items-center justify-center border-2 transition-colors ${
-                        done
-                          ? 'bg-brand-500 border-brand-500 text-white'
-                          : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-400'
-                      } ${active ? 'ring-4 ring-brand-500/20' : ''}`}
-                    >
-                      <step.icon className="w-5 h-5" />
-                    </motion.div>
-                    <span className={`text-xs font-medium text-center w-20 ${
-                      done ? 'text-zinc-900 dark:text-white' : 'text-zinc-400'
-                    }`}>
-                      {step.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
           </div>
-        </div>
         )}
 
         {/* Order details */}

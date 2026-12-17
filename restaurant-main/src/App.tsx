@@ -60,6 +60,7 @@ function AnimatedRoutes() {
             localStorage.setItem('tableId', id.toString());
             localStorage.setItem('customerName', name);
           }} />} />
+          <Route path="/track" element={<TrackOrder />} />
           <Route path="/track/:orderId" element={<TrackOrder />} />
           <Route path="/bill/:orderId" element={<Bill />} />
           <Route path="/chef" element={<ChefDashboard />} />
