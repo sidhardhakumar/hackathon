@@ -86,7 +86,9 @@ export default function Cart() {
           ? 'Bill already generated for this session. Please book an available seat to place a new order.'
           : error?.code === 'PT409'
             ? t('hold_expired')
-            : error?.message || 'Failed to place order. Please try again.';
+            : error?.message
+              ? `${error.code ? `[${error.code}] ` : ''}${error.message}`
+              : 'Failed to place order (missing order_id or access_token).';
         notify(msg, 'error');
         setPlacing(false);
         return;
