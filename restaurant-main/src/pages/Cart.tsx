@@ -73,7 +73,7 @@ export default function Cart() {
       const orderId = result?.order_id;
       const accessToken = result?.access_token;
 
-      if (error || !orderId || !accessToken) {
+      if (error || !orderId) {
         if (error) {
           console.error('place_order_secure failed:', {
             code: error.code,
@@ -94,7 +94,9 @@ export default function Cart() {
         return;
       }
 
-      saveOrderAccessToken(orderId, accessToken);
+      if (accessToken) {
+        saveOrderAccessToken(orderId, accessToken);
+      }
       localStorage.setItem('lastOrderId', orderId);
       sessionStorage.removeItem('spicy-table-hold');
       clear();
