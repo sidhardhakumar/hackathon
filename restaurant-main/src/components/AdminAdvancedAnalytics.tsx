@@ -108,14 +108,27 @@ export default function AdminAdvancedAnalytics() {
         body: { question: question.trim(), range },
       });
       if (error || fnData?.error) {
-        console.error('gemini-assistant failed:', error || fnData?.error);
-        notify(fnData?.error || error?.message || 'Gemini AI request failed. Check GEMINI_API_KEY.', 'error');
+        let serverError: string | undefined = fnData?.error;
+        if (!serverError && error) {
+          try {
+            const ctxJson = await (error as { context?: { json?: () => Promise<{ error?: string }> } }).context?.json?.();
+            serverError = ctxJson?.error;
+          } catch {
+            // ignore non-JSON error body
+          }
+        }
+        const errMsg = serverError || error?.message || 'Gemini AI request failed. Check GEMINI_API_KEY in Supabase Secrets.';
+        console.error('gemini-assistant failed:', { error, fnData, serverError });
+        notify(errMsg, 'error');
+        setAiAnswer(`Error: ${errMsg}`);
         return;
       }
-      setAiAnswer(fnData.answer || 'No response.');
+      setAiAnswer(fnData?.answer || 'No response.');
     } catch (err) {
       console.error('gemini-assistant request error:', err);
-      notify('Could not reach Gemini AI service.', 'error');
+      const errMsg = err instanceof Error && err.message ? err.message : 'Could not reach Gemini AI service.';
+      notify(errMsg, 'error');
+      setAiAnswer(`Error: ${errMsg}`);
     } finally {
       setAskingAi(false);
     }
@@ -298,28 +311,28 @@ export default function AdminAdvancedAnalytics() {
       )}
 
       {/* Real Gemini AI Assistant */}
-      <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
+      <div className="w-full max-w-full min-w-0 overflow-hidden bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
         <div className="flex items-center gap-2">
-          <Bot className="w-5 h-5 text-brand-500" />
+          <Bot className="w-5 h-5 text-brand-500 shrink-0" />
           <h3 className="font-semibold text-zinc-900 dark:text-white">Gemini AI Business Assistant</h3>
         </div>
-        <form onSubmit={handleAskGemini} className="flex gap-2">
+        <form onSubmit={handleAskGemini} className="flex flex-col sm:flex-row gap-2 w-full min-w-0">
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask about revenue trends, peak hours, cancellations, or improvement plans..."
-            className="flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none"
+            className="w-full min-w-0 flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none"
           />
           <button
             type="submit"
             disabled={askingAi || !question.trim()}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-500 text-white text-sm font-semibold disabled:opacity-50"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-500 text-white text-sm font-semibold disabled:opacity-50"
           >
             <Sparkles className="w-4 h-4" /> {askingAi ? 'Analyzing...' : 'Ask Gemini'}
           </button>
         </form>
         {aiAnswer && (
-          <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">
+          <div className="max-h-[500px] overflow-y-auto overflow-x-auto break-words p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">
             {aiAnswer}
           </div>
         )}
