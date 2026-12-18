@@ -66,8 +66,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const prompt = `You are the AI Business & Restaurant Assistant for Spicy Spoon Restaurant.
+    const prompt = `You are the AI Business & Restaurant Assistant for Unitech Restaurant (South Indian Kitchen, India).
 Use ONLY the verified database metrics and live restaurant context below to answer the question. Never invent or guess any numbers, prices, or statuses.
+Always respond in clear English and format all currency amounts strictly in Indian Rupees (₹ / INR, never $).
 
 Verified Database Metrics (Range: ${range}):
 ${JSON.stringify(analytics, null, 2)}
@@ -97,24 +98,40 @@ Provide a clear, concise, well-structured response:
 {"title":"Short Chart Title","data":[{"label":"Item A","value":120},{"label":"Item B","value":95}]}
 \`\`\``;
 
-    const geminiRes = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-        }),
+    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    let geminiRes: Response | null = null;
+    let errText = '';
+    for (const model of models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+            }),
+          }
+        );
+        if (geminiRes.ok) break;
+        errText = await geminiRes.text();
+        if (geminiRes.status === 429 || geminiRes.status === 503) {
+          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+          continue;
+        }
+        break;
       }
-    );
+      if (geminiRes?.ok) break;
+    }
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error('gemini-assistant Gemini API error:', geminiRes.status, errText);
-      return new Response(JSON.stringify({ error: `Gemini API error (${geminiRes.status}): ${errText}` }), {
-        status: 502,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    if (!geminiRes || !geminiRes.ok) {
+      console.error('gemini-assistant Gemini API error:', geminiRes?.status, errText);
+      return new Response(
+        JSON.stringify({
+          error: `Gemini AI is temporarily busy (HTTP ${geminiRes?.status ?? 503}). Please try again in a moment.`,
+        }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     const geminiJson = await geminiRes.json();

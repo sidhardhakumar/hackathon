@@ -551,7 +551,7 @@ export default function AdminDashboard() {
             {/* Stat cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: 'Total Revenue', value: formatCurrency(totalRevenue), icon: DollarSign, color: 'from-emerald-400 to-emerald-600' },
+                { label: 'Total Revenue', value: formatCurrency(totalRevenue), icon: IndianRupee, color: 'from-emerald-400 to-emerald-600' },
                 { label: 'Total Orders', value: totalOrders.toString(), icon: ShoppingBag, color: 'from-sky-400 to-sky-600' },
                 { label: 'Avg Order Value', value: formatCurrency(avgOrderValue), icon: TrendingUp, color: 'from-brand-400 to-brand-600' },
                 { label: 'Paid Orders', value: paidOrders.toString(), icon: Star, color: 'from-amber-400 to-amber-600' },

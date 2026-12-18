@@ -82,6 +82,9 @@ export default function Cart() {
             hint: error.hint,
           });
         }
+        if (error?.message?.includes('Bill already generated')) {
+          localStorage.removeItem('lastOrderId');
+        }
         const msg = error?.message?.includes('Bill already generated')
           ? 'Bill already generated for this session. Please book an available seat to place a new order.'
           : error?.code === 'PT409'

@@ -160,7 +160,7 @@ Deno.serve(async (req) => {
         chef_requests: chefRequests.slice(0, 10),
       };
 
-      const prompt = `Generate a daily 8:00 PM IST executive summary and a natural spoken voice briefing script for Spicy Spoon Restaurant for ${reportDate} using ONLY these verified metrics:
+      const prompt = `Generate a daily 8:00 PM IST executive summary and a natural spoken voice briefing script in clear English for Unitech Restaurant for ${reportDate} using ONLY these verified metrics (format all currency strictly in Indian Rupees ₹ / INR, never $, and never use Japanese or non-English greetings):
 ${JSON.stringify(metrics, null, 2)}
 
 Return valid JSON with two keys:
@@ -318,18 +318,18 @@ Return valid JSON with two keys:
     let whatsappResult: Record<string, unknown> | null = null;
     if (twilioSid && twilioToken) {
       const textRes = await sendTwilioWhatsApp(
-        `📊 *Spicy Spoon Daily Report (${reportDate})*\n\n${inserted.summary_text}`,
+        `📊 *Unitech Restaurant Daily Report (${reportDate})*\n\n${inserted.summary_text}`,
         'text'
       );
       const voiceRes = await sendTwilioWhatsApp(
-        `🎙️ *Spicy Spoon Voice Briefing (${reportDate})*\n\n${inserted.voice_script}`,
+        `🎙️ *Unitech Restaurant Voice Briefing (${reportDate})*\n\n${inserted.voice_script}`,
         'audio'
       );
       whatsappResult = { provider: 'twilio', text: textRes, voice: voiceRes };
     } else if (waToken && waPhoneId) {
       await sendWithRetry('text', {
         type: 'text',
-        text: { body: `📊 *Spicy Spoon Daily Report (${reportDate})*\n\n${inserted.summary_text}` },
+        text: { body: `📊 *Unitech Restaurant Daily Report (${reportDate})*\n\n${inserted.summary_text}` },
       });
       whatsappResult = { provider: 'meta_whatsapp' };
     }

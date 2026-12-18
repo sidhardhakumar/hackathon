@@ -306,6 +306,7 @@ export default function Checkin({ onCheckin }: Props) {
       }
       sessionStorage.setItem('spicy-table-hold', hold.hold_token);
       notify(`Welcome, ${trimmedName}!`, 'success');
+      localStorage.removeItem('lastOrderId');
       onCheckin(table, trimmedName);
       setIntroDataReady(true);
     } catch {
