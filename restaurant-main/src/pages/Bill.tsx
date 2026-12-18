@@ -143,7 +143,7 @@ export default function Bill() {
         customer_name: order.customer_name || 'Guest',
       });
       if (error) {
-        console.error('Review insert error:', error);
+        console.error('Review insert error:', { code: error.code, message: error.message });
         notify('Could not submit review right now.', 'error');
         return;
       }

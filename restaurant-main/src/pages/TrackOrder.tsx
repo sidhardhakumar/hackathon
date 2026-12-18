@@ -248,14 +248,25 @@ export default function TrackOrder() {
                   role="status"
                   className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 px-4 py-3 text-sm text-zinc-600 dark:text-zinc-300 text-center"
                 >
-                  Your bill will be available once your order is served.
+                  Bill will be enabled once all ordered items are served.
                 </div>
               )}
               <div className="flex flex-col sm:flex-row gap-3">
-                {isBillAvailable && order.status !== 'cancelled' && (order.payment_status === 'pending' || order.payment_status === 'partially_paid') && (
+                {order.status !== 'cancelled' && (order.payment_status === 'pending' || order.payment_status === 'partially_paid') && (
                   <button
-                    onClick={() => navigate(`/bill/${order.id}`)}
-                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 text-white font-semibold shadow-lg shadow-brand-500/30 hover:scale-[1.02] transition-all"
+                    type="button"
+                    disabled={!isBillAvailable}
+                    onClick={async () => {
+                      const { error: rpcErr } = await supabase.rpc('generate_order_bill', {
+                        p_order_id: order.id,
+                        p_token: getOrderAccessToken(order.id) ?? null,
+                      });
+                      if (rpcErr && rpcErr.code !== 'PGRST202') {
+                        console.warn('generate_order_bill:', rpcErr.message);
+                      }
+                      navigate(`/bill/${order.id}`);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 text-white font-semibold shadow-lg shadow-brand-500/30 hover:scale-[1.02] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
                     <Receipt className="w-5 h-5" />
                     {t('track_view_bill')}

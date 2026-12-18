@@ -28,6 +28,13 @@ type ChefOrder = Order & {
   selected_seats?: number[];
 };
 
+interface ChefRequest {
+  id: string;
+  message: string;
+  status: 'open' | 'resolved';
+  created_at: string;
+}
+
 interface KitchenStatePayload {
   peak_limit: number;
   active_count: number;
@@ -54,6 +61,9 @@ export default function ChefDashboard() {
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [repeatIntervalSec, setRepeatIntervalSec] = useState(60);
+  const [chefRequests, setChefRequests] = useState<ChefRequest[]>([]);
+  const [requestText, setRequestText] = useState('');
+  const [submittingRequest, setSubmittingRequest] = useState(false);
   const lastAlertedRef = useRef<Map<string, number>>(new Map());
 
   // Coalesce burst Realtime events (e.g. 500 concurrent orders) into batched refreshes
@@ -279,6 +289,53 @@ export default function ChefDashboard() {
     preparing: activeOrders.filter((o) => o.status === 'preparing').length,
     ready: activeOrders.filter((o) => o.status === 'ready').length,
     served: servedOrders.length,
+  };
+
+  useEffect(() => {
+    if (!isStaff) return;
+    supabase
+      .from('chef_requests')
+      .select('id, message, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(5)
+      .then(({ data }) => {
+        if (data) setChefRequests(data as ChefRequest[]);
+      });
+  }, [isStaff]);
+
+  const requestWords = requestText.trim() ? requestText.trim().split(/\s+/).length : 0;
+
+  const handleSubmitChefRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = requestText.trim();
+    if (!trimmed) return;
+    if (requestWords > 100) {
+      notify('Please keep your request within 100 words.', 'error');
+      return;
+    }
+    setSubmittingRequest(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { data, error } = await supabase
+        .from('chef_requests')
+        .insert({
+          chef_id: user?.id ?? null,
+          chef_email: user?.email ?? null,
+          message: trimmed,
+        })
+        .select('id, message, status, created_at')
+        .single();
+      if (error || !data) {
+        console.error('Chef request insert failed:', { code: error?.code, message: error?.message });
+        notify('Could not send request to Admin.', 'error');
+        return;
+      }
+      setChefRequests((prev) => [data as ChefRequest, ...prev].slice(0, 5));
+      setRequestText('');
+      notify('Request sent to Admin.', 'success');
+    } finally {
+      setSubmittingRequest(false);
+    }
   };
 
   const loadPercent = Math.min(100, Math.round((activeCount / Math.max(peakLimit, 1)) * 100));
@@ -584,6 +641,61 @@ export default function ChefDashboard() {
             )}
           </>
         )}
+        {/* Report Issue / Send Request to Admin */}
+        <div className="mt-8 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-brand-500" />
+              Report Issue / Send Request to Admin
+            </h3>
+            <span className={`text-xs font-medium ${requestWords > 100 ? 'text-rose-500' : 'text-zinc-500 dark:text-zinc-400'}`}>
+              {requestWords} / 100 words
+            </span>
+          </div>
+          <form onSubmit={handleSubmitChefRequest} className="space-y-3">
+            <textarea
+              rows={3}
+              value={requestText}
+              onChange={(e) => {
+                const val = e.target.value;
+                const words = val.trim() ? val.trim().split(/\s+/) : [];
+                if (words.length <= 100) {
+                  setRequestText(val);
+                } else {
+                  setRequestText(words.slice(0, 100).join(' '));
+                }
+              }}
+              placeholder="Describe an issue or request for the Admin (max 100 words)..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 resize-none"
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={submittingRequest || !requestText.trim() || requestWords > 100}
+                className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50 transition"
+              >
+                {submittingRequest ? 'Sending...' : 'Send Request'}
+              </button>
+            </div>
+          </form>
+          {chefRequests.length > 0 && (
+            <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Recent Requests</p>
+              {chefRequests.map((req) => (
+                <div key={req.id} className="flex items-start justify-between gap-3 text-xs bg-zinc-50 dark:bg-zinc-800/50 rounded-xl p-3">
+                  <p className="text-zinc-700 dark:text-zinc-300">{req.message}</p>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-full font-medium capitalize ${
+                    req.status === 'resolved'
+                      ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                  }`}>
+                    {req.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

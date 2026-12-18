@@ -20,10 +20,18 @@ import {
   LayoutDashboard, UtensilsCrossed, ShoppingBag, DollarSign, TrendingUp,
   Plus, Pencil, Trash2, X, Star, Clock, Leaf, Drumstick, Save, Lock,
   ArrowRight, Ban, CheckCircle2, EyeOff, Eye, BarChart3, Calendar,
-  Flame, IndianRupee, ShieldCheck, Bot, Globe,
+  Flame, IndianRupee, ShieldCheck, Bot, Globe, MessageSquare,
 } from 'lucide-react';
 
-type Tab = 'overview' | 'menu' | 'orders' | 'tables' | 'analytics' | 'ai' | 'security' | 'feedback';
+type Tab = 'overview' | 'menu' | 'orders' | 'tables' | 'analytics' | 'ai' | 'security' | 'feedback' | 'chef_requests';
+
+interface ChefRequestItem {
+  id: string;
+  chef_email: string | null;
+  message: string;
+  status: 'open' | 'resolved';
+  created_at: string;
+}
 
 /**
  * A single row from the `order_items` table.
@@ -100,6 +108,41 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [chefRequests, setChefRequests] = useState<ChefRequestItem[]>([]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const loadChefRequests = async () => {
+      const { data } = await supabase
+        .from('chef_requests')
+        .select('id, chef_email, message, status, created_at')
+        .order('created_at', { ascending: false });
+      if (data) setChefRequests(data as ChefRequestItem[]);
+    };
+    void loadChefRequests();
+    const ch = supabase
+      .channel('admin-chef-requests')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chef_requests' }, () => {
+        void loadChefRequests();
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [isAdmin]);
+
+  const markChefRequestResolved = async (id: string) => {
+    const { error } = await supabase
+      .from('chef_requests')
+      .update({ status: 'resolved', resolved_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) {
+      notify('Could not update request status.', 'error');
+      return;
+    }
+    setChefRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'resolved' } : r)));
+    notify('Chef request marked as resolved.', 'success');
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -458,6 +501,7 @@ export default function AdminDashboard() {
             { key: 'orders', label: ta('admin_tab_orders'), icon: ShoppingBag },
             { key: 'tables', label: ta('admin_tab_tables'), icon: LayoutDashboard },
             { key: 'analytics', label: ta('admin_tab_analytics'), icon: BarChart3 },
+            { key: 'chef_requests', label: `Chef Requests${chefRequests.filter((r) => r.status === 'open').length > 0 ? ` (${chefRequests.filter((r) => r.status === 'open').length})` : ''}`, icon: MessageSquare },
             { key: 'feedback', label: ta('feedback_title'), icon: Star },
             { key: 'ai', label: ta('admin_tab_ai'), icon: Bot },
             { key: 'security', label: ta('admin_tab_security'), icon: ShieldCheck },
@@ -660,7 +704,41 @@ export default function AdminDashboard() {
 
         {/* Orders */}
         {tab === 'orders' && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+            {orders.some((o) => o.payment_method === 'cash' && o.payment_status === 'pending' && o.status !== 'cancelled') && (
+              <div className="rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-2" role="alert">
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                  Pending Cash at Counter Payments
+                </p>
+                <div className="space-y-2">
+                  {orders
+                    .filter((o) => o.payment_method === 'cash' && o.payment_status === 'pending' && o.status !== 'cancelled')
+                    .map((o) => (
+                      <div
+                        key={`cash-alert-${o.id}`}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white dark:bg-zinc-900 px-4 py-2.5 border border-amber-200 dark:border-amber-800/60 text-sm"
+                      >
+                        <div className="flex flex-wrap items-center gap-3 text-zinc-800 dark:text-zinc-200">
+                          <span className="font-semibold">{o.customer_name}</span>
+                          <span className="text-zinc-500">·</span>
+                          <span>Table {o.table_id}</span>
+                          <span className="text-zinc-500">·</span>
+                          <span className="font-semibold text-brand-600 dark:text-brand-400">
+                            {formatCurrency(o.grand_total)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => markPaid(o)}
+                          className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition"
+                        >
+                          Mark as Paid
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
             {orders.length === 0 ? (
               <p className="text-center text-zinc-500 py-20">No orders yet.</p>
             ) : (
@@ -954,6 +1032,54 @@ export default function AdminDashboard() {
         {tab === 'security' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <AdminSecurityTab />
+          </motion.div>
+        )}
+
+        {/* Chef Requests */}
+        {tab === 'chef_requests' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+              <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+                <h3 className="font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-brand-500" />
+                  Chef Requests ({chefRequests.length})
+                </h3>
+              </div>
+              {chefRequests.length === 0 ? (
+                <p className="text-center text-zinc-500 py-10 text-sm">No chef requests yet.</p>
+              ) : (
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {chefRequests.map((req) => (
+                    <div key={req.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-xs text-zinc-500">
+                          <span className="font-medium text-zinc-700 dark:text-zinc-300">{req.chef_email || 'Chef'}</span>
+                          <span>·</span>
+                          <span>{timeAgo(req.created_at)}</span>
+                          <span className={`px-2 py-0.5 rounded-full font-medium capitalize ${
+                            req.status === 'resolved'
+                              ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                          }`}>
+                            {req.status}
+                          </span>
+                        </div>
+                        <p className="text-sm text-zinc-900 dark:text-white">{req.message}</p>
+                      </div>
+                      {req.status === 'open' && (
+                        <button
+                          type="button"
+                          onClick={() => void markChefRequestResolved(req.id)}
+                          className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition"
+                        >
+                          Mark Resolved
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </motion.div>
         )}
 

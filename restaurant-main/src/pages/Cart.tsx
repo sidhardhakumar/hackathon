@@ -74,7 +74,12 @@ export default function Cart() {
       const accessToken = result?.access_token;
 
       if (error || !orderId || !accessToken) {
-        notify(error?.code === 'PT409' ? t('hold_expired') : 'Failed to place order. Please try again.', 'error');
+        const msg = error?.message?.includes('Bill already generated')
+          ? 'Bill already generated for this session. Please book an available seat to place a new order.'
+          : error?.code === 'PT409'
+            ? t('hold_expired')
+            : 'Failed to place order. Please try again.';
+        notify(msg, 'error');
         setPlacing(false);
         return;
       }

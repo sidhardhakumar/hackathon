@@ -16,28 +16,31 @@ export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
     };
   }
 
-  const getPosition = (enableHighAccuracy: boolean) =>
+  const getPosition = (enableHighAccuracy: boolean, timeout: number) =>
     new Promise<GeolocationPosition>((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(resolve, reject, {
         enableHighAccuracy,
-        timeout: 10000,
+        timeout,
         maximumAge: 0,
       });
     });
 
-  let position: GeolocationPosition;
-  try {
+  const fetchFreshPosition = async (): Promise<GeolocationPosition> => {
     try {
-      position = await getPosition(true);
+      return await getPosition(true, 12000);
     } catch (err) {
       const geoErr = err as GeolocationPositionError | undefined;
       if (geoErr?.code === 3) {
         console.debug('[geofence] High-accuracy GPS timed out (code 3); retrying with standard accuracy.');
-        position = await getPosition(false);
-      } else {
-        throw err;
+        return await getPosition(false, 10000);
       }
+      throw err;
     }
+  };
+
+  let position: GeolocationPosition;
+  try {
+    position = await fetchFreshPosition();
   } catch (err) {
     const geoErr = err as GeolocationPositionError | undefined;
     if (geoErr?.code === 1) {
@@ -68,12 +71,21 @@ export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
   });
 
   try {
-    const { data, error } = await supabase.rpc('verify_geofence_access', {
-      p_lat: position.coords.latitude,
-      p_lng: position.coords.longitude,
-      p_accuracy: position.coords.accuracy,
-      p_timestamp: Math.round(position.timestamp || Date.now()),
-    });
+    const callVerifyRpc = (pos: GeolocationPosition) =>
+      supabase.rpc('verify_geofence_access', {
+        p_lat: pos.coords.latitude,
+        p_lng: pos.coords.longitude,
+        p_accuracy: pos.coords.accuracy,
+        p_timestamp: Date.now(),
+      });
+
+    let { data, error } = await callVerifyRpc(position);
+
+    if (!error && (data as { reason?: string } | null)?.reason === 'stale_timestamp_replay') {
+      console.debug('[geofence] stale_timestamp_replay returned; re-fetching GPS and retrying once.');
+      position = await fetchFreshPosition();
+      ({ data, error } = await callVerifyRpc(position));
+    }
 
     if (error || !data) {
       console.error('[geofence] verify_geofence_access failed:', error?.code, error?.message);
@@ -112,8 +124,8 @@ export async function verifyDeviceInGeofence(): Promise<GeofenceCheckResult> {
       } else if (res.reason === 'stale_timestamp_replay') {
         message = 'Location timestamp expired. Please try scanning again.';
       } else if (res.distance_meters != null) {
-        const radiusInfo = res.radius_meters != null ? ` (permitted radius: ${res.radius_meters}m)` : '';
-        message = `You are ${res.distance_meters}m away from the restaurant${radiusInfo}. Please move closer to check in.`;
+        const radiusInfo = res.radius_meters != null ? ` (allowed radius: ${res.radius_meters}m)` : '';
+        message = `Geo-location is not allowed. You are ${res.distance_meters}m away from the restaurant${radiusInfo}. Please move inside the restaurant boundary.`;
       }
       return {
         allowed: false,

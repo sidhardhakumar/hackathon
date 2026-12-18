@@ -5,9 +5,9 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-function getYesterdayISTDate(): string {
+function getTodayISTDate(): string {
   const now = new Date();
-  const istMs = now.getTime() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000;
+  const istMs = now.getTime() + 5.5 * 60 * 60 * 1000;
   return new Date(istMs).toISOString().slice(0, 10);
 }
 
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({})) as { force?: boolean };
     const forceSend = Boolean(body?.force);
 
-    const reportDate = getYesterdayISTDate();
+    const reportDate = getTodayISTDate();
 
     // Prevent duplicate daily reports unless force=true (e.g. Test Send)
     const { data: existing } = await supabase
@@ -71,11 +71,11 @@ Deno.serve(async (req) => {
     let inserted = existing;
 
     if (!inserted || forceSend) {
-      // Fetch yesterday's IST data
+      // Fetch today's IST data from 12:00 AM IST up to now()
       const dayStart = `${reportDate}T00:00:00+05:30`;
-      const dayEnd = `${reportDate}T23:59:59+05:30`;
+      const dayEnd = new Date().toISOString();
 
-      const [ordersRes, checkinsRes] = await Promise.all([
+      const [ordersRes, checkinsRes, feedbackRes, chefReqRes] = await Promise.all([
         supabase
           .from('orders')
           .select('id, grand_total, subtotal, payment_status, status')
@@ -86,10 +86,24 @@ Deno.serve(async (req) => {
           .select('payment_status, booking_status, mobile, selected_seats')
           .gte('created_at', dayStart)
           .lte('created_at', dayEnd),
+        supabase
+          .from('customer_feedback')
+          .select('rating, comment, created_at')
+          .gte('created_at', dayStart)
+          .order('created_at', { ascending: false })
+          .limit(20),
+        supabase
+          .from('chef_requests')
+          .select('chef_email, message, status, created_at')
+          .or(`status.eq.open,created_at.gte.${dayStart}`)
+          .order('created_at', { ascending: false })
+          .limit(20),
       ]);
 
       const orders = ordersRes.data ?? [];
       const checkins = checkinsRes.data ?? [];
+      const feedbacks = feedbackRes.data ?? [];
+      const chefRequests = chefReqRes.data ?? [];
       const orderIds = orders.map((o) => o.id);
 
       let topItems: { name: string; qty: number; revenue: number }[] = [];
@@ -140,14 +154,18 @@ Deno.serve(async (req) => {
         pending_bookings: checkins.filter((c) => c.payment_status === 'pending').length,
         rejected_bookings: checkins.filter((c) => c.payment_status === 'rejected').length,
         unique_customers: new Set(checkins.map((c) => c.mobile)).size,
+        customer_feedback_count: feedbacks.length,
+        customer_feedback_samples: feedbacks.slice(0, 10),
+        open_chef_requests_count: chefRequests.filter((r) => r.status === 'open').length,
+        chef_requests: chefRequests.slice(0, 10),
       };
 
-      const prompt = `Generate a daily 8:00 AM IST executive summary and a natural spoken voice briefing script for Spicy Spoon Restaurant for ${reportDate} using ONLY these verified metrics:
+      const prompt = `Generate a daily 8:00 PM IST executive summary and a natural spoken voice briefing script for Spicy Spoon Restaurant for ${reportDate} using ONLY these verified metrics:
 ${JSON.stringify(metrics, null, 2)}
 
 Return valid JSON with two keys:
-- "summary_text": concise WhatsApp-friendly markdown report including yesterday's total sales, order count, profit & loss %, top/low-performing items, and 3 actionable profitability tips.
-- "voice_script": natural, friendly 30-second spoken morning briefing script covering sales, orders, P&L %, top dish, and 1 key tip.`;
+- "summary_text": concise WhatsApp-friendly markdown report including today's total sales, order count, profit & loss %, top/low-performing items, Customer Feedback issues, Chef Problems/Requests, upcoming risks, and 3 actionable profitability/operations tips.
+- "voice_script": natural, friendly 30-second spoken briefing script covering sales, orders, P&L %, top dish, key customer feedback or chef issues/risks, and 1 top actionable suggestion.`;
 
       const geminiRes = await fetch(
         'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -201,7 +219,7 @@ Return valid JSON with two keys:
       : `whatsapp:+${rawTwilioFrom.replace(/^\+/, '')}`;
     const waToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN')?.trim();
     const waPhoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')?.trim();
-    const rawRecipient = (Deno.env.get('WHATSAPP_ADMIN_PHONE') || '919347722858').trim();
+    const rawRecipient = (Deno.env.get('WHATSAPP_ADMIN_PHONE') || '+918143108469').trim();
     const normalizedDigits = rawRecipient.replace(/^whatsapp:/, '').replace(/^\+/, '').replace(/\s+/g, '');
     const waRecipient = normalizedDigits.length === 10 ? `91${normalizedDigits}` : normalizedDigits;
 

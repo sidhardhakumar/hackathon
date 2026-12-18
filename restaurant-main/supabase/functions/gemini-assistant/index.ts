@@ -50,10 +50,12 @@ Deno.serve(async (req) => {
       });
     }
 
-    const [analyticsRes, menuRes, activeOrdersRes] = await Promise.all([
+    const [analyticsRes, menuRes, activeOrdersRes, feedbackRes, chefRequestsRes] = await Promise.all([
       supabase.rpc('get_advanced_analytics', { p_range: range }),
       supabase.from('menu_items').select('name, category, price, is_veg, is_available, prep_time_minutes').eq('is_available', true).limit(50),
       supabase.from('orders').select('id, table_id, status, payment_status, grand_total, created_at').neq('status', 'cancelled').order('created_at', { ascending: false }).limit(15),
+      supabase.from('customer_feedback').select('rating, comment, created_at').order('created_at', { ascending: false }).limit(20),
+      supabase.from('chef_requests').select('chef_email, message, status, created_at').order('created_at', { ascending: false }).limit(20),
     ]);
     const { data: analytics, error: rpcError } = analyticsRes;
     if (rpcError) {
@@ -76,10 +78,20 @@ ${JSON.stringify(menuRes.data ?? [], null, 2)}
 Recent / Active Orders:
 ${JSON.stringify(activeOrdersRes.data ?? [], null, 2)}
 
+Recent Customer Feedback:
+${JSON.stringify(feedbackRes.data ?? [], null, 2)}
+
+Recent Chef Requests / Kitchen Issues:
+${JSON.stringify(chefRequestsRes.data ?? [], null, 2)}
+
 Question: ${question}
 
 Provide a clear, concise, well-structured response:
 - Lead with key KPIs, use short bullet points, and use compact markdown tables when comparing items or days.
+- When relevant (or when analyzing feedback/operations), explicitly cover:
+  1. **Key Issues Detected** (Customer Feedback vs Chef Problems)
+  2. **Potential Risks**
+  3. **Recommended Approach & Actionable Suggestions**
 - When the data warrants a visual comparison (e.g. top dishes, daily revenue/orders, category breakdown), include a single fenced code block with language \`chart\` containing valid JSON in this exact format:
 \`\`\`chart
 {"title":"Short Chart Title","data":[{"label":"Item A","value":120},{"label":"Item B","value":95}]}

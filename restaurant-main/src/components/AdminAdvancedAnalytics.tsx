@@ -73,6 +73,8 @@ export default function AdminAdvancedAnalytics() {
   const [question, setQuestion] = useState('');
   const [aiAnswer, setAiAnswer] = useState('');
   const [askingAi, setAskingAi] = useState(false);
+  const [suggestionsFeed, setSuggestionsFeed] = useState('');
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
   // Daily Reports & Voice Briefing state
   const [reports, setReports] = useState<DailyAiReport[]>([]);
@@ -154,10 +156,39 @@ export default function AdminAdvancedAnalytics() {
     }
   };
 
+  const handleRefreshSuggestions = async () => {
+    setLoadingSuggestions(true);
+    try {
+      const { data: fnData, error } = await supabase.functions.invoke('gemini-assistant', {
+        body: {
+          question:
+            'Provide a structured analysis of: 1) Key Issues Detected (Customer Feedback vs Chef Problems), 2) Potential Risks, and 3) Recommended Approach & Actionable Suggestions.',
+          range,
+          days,
+        },
+      });
+      if (error || fnData?.error) {
+        const errMsg = fnData?.error || error?.message || 'Could not load AI suggestions.';
+        notify(errMsg, 'error');
+        setSuggestionsFeed(`Error: ${errMsg}`);
+        return;
+      }
+      setSuggestionsFeed(fnData?.answer || 'No suggestions available yet.');
+    } catch (err) {
+      const errMsg = err instanceof Error && err.message ? err.message : 'Could not reach Gemini AI service.';
+      notify(errMsg, 'error');
+      setSuggestionsFeed(`Error: ${errMsg}`);
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  };
+
   const handleGenerateDailyReport = async () => {
     setGeneratingReport(true);
     try {
-      const { data: fnData, error } = await supabase.functions.invoke('daily-ai-report');
+      const { data: fnData, error } = await supabase.functions.invoke('daily-ai-report', {
+        body: { force: true },
+      });
       if (error || fnData?.error) {
         notify(fnData?.error || 'Failed to generate daily report.', 'error');
         return;
@@ -389,6 +420,34 @@ export default function AdminAdvancedAnalytics() {
         })()}
       </div>
 
+      {/* AI Suggestions Feed */}
+      <div className="w-full max-w-full min-w-0 overflow-hidden bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-5 h-5 text-brand-500 shrink-0" />
+            <h3 className="font-semibold text-zinc-900 dark:text-white truncate">AI Suggestions Feed</h3>
+          </div>
+          <button
+            type="button"
+            disabled={loadingSuggestions}
+            onClick={handleRefreshSuggestions}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold disabled:opacity-50 transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loadingSuggestions ? 'animate-spin' : ''}`} />
+            {loadingSuggestions ? 'Analyzing...' : 'Refresh Insights'}
+          </button>
+        </div>
+        {suggestionsFeed ? (
+          <div className="max-h-[400px] overflow-y-auto overflow-x-auto break-words p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">
+            {suggestionsFeed}
+          </div>
+        ) : (
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Click &quot;Refresh Insights&quot; to analyze recent customer feedback, chef requests, potential risks, and recommended actions.
+          </p>
+        )}
+      </div>
+
       {/* Automated Daily 8:00 AM IST Report & Voice Briefing */}
       <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -414,7 +473,7 @@ export default function AdminAdvancedAnalytics() {
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${generatingReport ? 'animate-spin' : ''}`} />
-              Test Send (Text + Voice)
+              Send WhatsApp Report + Voice Now
             </button>
             <button
               type="button"

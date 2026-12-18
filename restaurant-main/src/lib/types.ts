@@ -57,6 +57,7 @@ export interface Order {
   invoice_number: string;
   item_count: number;
   queue_number?: number;
+  bill_generated?: boolean;
   completed_at?: string | null;
   created_at: string;
   updated_at: string;
