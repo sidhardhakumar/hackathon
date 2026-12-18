@@ -44,7 +44,7 @@ export default function Navbar() {
       initial={{ y: -80 }}
       animate={{ y: 0 }}
       transition={{ type: 'spring', stiffness: 200, damping: 25 }}
-      className="fixed top-0 left-0 right-0 z-50 glass-strong border-b border-zinc-200/50 dark:border-zinc-800/50"
+      className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-[#0C1113]/85 border-b border-white/10"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
@@ -78,7 +78,7 @@ export default function Navbar() {
                   to={l.to}
                   className={`relative px-2.5 lg:px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                     active
-                      ? 'text-brand-600 dark:text-brand-400'
+                      ? 'text-teal-400'
                       : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
                   }`}
                 >
@@ -86,7 +86,7 @@ export default function Navbar() {
                   {active && (
                     <motion.div
                       layoutId="nav-active"
-                      className="absolute inset-0 bg-brand-500/10 rounded-lg -z-10"
+                      className="absolute inset-0 bg-teal-500/15 border border-teal-500/25 rounded-lg -z-10"
                     />
                   )}
                 </Link>

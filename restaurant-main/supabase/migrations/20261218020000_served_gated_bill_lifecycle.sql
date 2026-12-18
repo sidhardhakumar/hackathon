@@ -21,7 +21,8 @@ SECURITY DEFINER
 SET search_path = pg_catalog, extensions, public
 AS $$
 DECLARE
-  v_order jsonb;
+  v_order_id uuid;
+  v_access_token text;
   v_hold private_security.table_holds%ROWTYPE;
   v_existing_order public.orders%ROWTYPE;
   v_token_hash text;
@@ -166,13 +167,21 @@ BEGIN
     RAISE EXCEPTION 'Table hold expired or invalid. Please check in again.' USING ERRCODE = 'PT409';
   END IF;
 
-  v_order := public.place_order(p_table_id, p_customer_name, p_special_instructions, p_items);
+  v_order_id := public.place_order(p_table_id, p_customer_name, p_special_instructions, p_items);
+
+  v_access_token := encode(gen_random_bytes(32), 'hex');
+  UPDATE public.orders
+  SET access_token_hash = encode(digest(v_access_token::bytea, 'sha256'), 'hex')
+  WHERE id = v_order_id;
 
   UPDATE private_security.table_holds
-  SET order_id = (v_order->>'order_id')::uuid
+  SET order_id = v_order_id
   WHERE table_id = p_table_id;
 
-  RETURN v_order;
+  RETURN jsonb_build_object(
+    'order_id', v_order_id,
+    'access_token', v_access_token
+  );
 END;
 $$;
 

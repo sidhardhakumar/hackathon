@@ -74,11 +74,19 @@ export default function Cart() {
       const accessToken = result?.access_token;
 
       if (error || !orderId || !accessToken) {
+        if (error) {
+          console.error('place_order_secure failed:', {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          });
+        }
         const msg = error?.message?.includes('Bill already generated')
           ? 'Bill already generated for this session. Please book an available seat to place a new order.'
           : error?.code === 'PT409'
             ? t('hold_expired')
-            : 'Failed to place order. Please try again.';
+            : error?.message || 'Failed to place order. Please try again.';
         notify(msg, 'error');
         setPlacing(false);
         return;
@@ -95,8 +103,10 @@ export default function Cart() {
         'success',
       );
       setConfirmedOrderId(orderId);
-    } catch {
-      notify('Something went wrong. Please try again.', 'error');
+    } catch (err) {
+      console.error('place_order_secure exception:', err);
+      const errMsg = err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.';
+      notify(errMsg, 'error');
     }
     setPlacing(false);
   };

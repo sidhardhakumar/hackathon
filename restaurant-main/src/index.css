@@ -11,8 +11,11 @@
 }
 
 .dark {
-  --bg: #002B2B;
-  --surface: #003D3D;
+  --bg: #0C1113;
+  --surface: #141B1E;
+  --elevated: #1C262B;
+  --accent-teal: #14B8A6;
+  --accent-amber: #F59E0B;
   --text: #E8FFFB;
   --text-muted: #A6F4EA;
   --border: #007E7A;
@@ -93,4 +96,14 @@ body {
 .gpu-accelerated {
   transform: translateZ(0);
   will-change: transform, opacity;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .hover-lift:hover {
+    transform: translateY(-2px);
+  }
 }

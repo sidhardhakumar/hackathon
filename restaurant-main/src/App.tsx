@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { ThemeProvider } from '@/context/ThemeContext';
@@ -156,6 +156,7 @@ export default function App() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <ErrorBoundary>
       <ThemeProvider>
       <ToastProvider>
@@ -178,5 +179,6 @@ export default function App() {
       </ToastProvider>
     </ThemeProvider>
     </ErrorBoundary>
+    </MotionConfig>
   );
 }
