@@ -163,7 +163,7 @@ BEGIN
   IF NOT FOUND
      OR v_hold.order_id IS NOT NULL
      OR v_hold.expires_at <= now()
-     OR v_hold.hold_token_hash <> encode(digest(p_hold_token::bytea, 'sha256'), 'hex') THEN
+     OR v_hold.token_hash <> encode(digest(p_hold_token::bytea, 'sha256'), 'hex') THEN
     RAISE EXCEPTION 'Table hold expired or invalid. Please check in again.' USING ERRCODE = 'PT409';
   END IF;
 
