@@ -25,7 +25,20 @@ export async function fetchOrderDetails(
     p_access_token: accessToken ?? null,
   });
 
-  if (error || !data) return null;
+  if (error) {
+    console.error('fetchOrderDetails RPC error:', {
+      orderId,
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+    return null;
+  }
+  if (!data) {
+    console.error('fetchOrderDetails returned empty data for order:', orderId);
+    return null;
+  }
 
   const payload = data as Partial<OrderDetails>;
   if (!payload.order) return null;
