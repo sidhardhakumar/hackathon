@@ -593,15 +593,23 @@ export default function ChefDashboard() {
 
                     {/* Items */}
                     <div className="p-4 space-y-2">
-                      {order.items?.map((item) => (
-                        <div key={item.id} className="flex justify-between items-center text-sm">
+                      {Object.values(
+                        (order.items ?? []).reduce<Record<string, { name: string; quantity: number; price: number }>>((acc, item) => {
+                          if (!acc[item.name]) {
+                            acc[item.name] = { name: item.name, quantity: 0, price: item.price };
+                          }
+                          acc[item.name].quantity += item.quantity;
+                          return acc;
+                        }, {})
+                      ).map((item) => (
+                        <div key={item.name} className="flex justify-between items-center text-sm">
                           <span className="text-zinc-700 dark:text-zinc-200">
-                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-brand-500/10 text-brand-500 font-bold text-xs mr-2">
+                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-brand-500/10 text-brand-500 font-bold text-xs mr-2 tabular-nums">
                               {item.quantity}
                             </span>
                             {item.name}
                           </span>
-                          <span className="text-zinc-400 text-xs">{formatCurrency(item.price * item.quantity)}</span>
+                          <span className="text-zinc-400 text-xs tabular-nums">{formatCurrency(item.price * item.quantity)}</span>
                         </div>
                       ))}
                       {order.special_instructions && (

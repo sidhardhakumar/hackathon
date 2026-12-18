@@ -207,13 +207,22 @@ export default function TrackOrder() {
         >
           <h3 className="font-semibold text-zinc-900 dark:text-white mb-4">{t('track_details')}</h3>
           <div className="space-y-3">
-            {orderItems.map((item) => (
-              <div key={item.id} className="flex justify-between items-center text-sm">
+            {Object.values(
+              orderItems.reduce<Record<string, { name: string; quantity: number; price: number }>>((acc, item) => {
+                const key = item.name;
+                if (!acc[key]) {
+                  acc[key] = { name: item.name, quantity: 0, price: item.price };
+                }
+                acc[key].quantity += item.quantity;
+                return acc;
+              }, {})
+            ).map((item) => (
+              <div key={item.name} className="flex justify-between items-center text-sm">
                 <div>
                   <span className="font-medium text-zinc-900 dark:text-white">{item.name}</span>
                   <span className="text-zinc-400 ml-2">× {item.quantity}</span>
                 </div>
-                <span className="text-zinc-600 dark:text-zinc-300">
+                <span className="text-zinc-600 dark:text-zinc-300 tabular-nums">
                   {formatCurrency(item.price * item.quantity)}
                 </span>
               </div>
