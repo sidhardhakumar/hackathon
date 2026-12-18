@@ -41,6 +41,26 @@ function pctGrowth(curr: number, prev: number): string {
   return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
 }
 
+interface ParsedChart {
+  title?: string;
+  data: { label: string; value: number }[];
+}
+
+function parseChartBlock(text: string): { cleanText: string; chart: ParsedChart | null } {
+  const match = text.match(/```chart\s*([\s\S]*?)```/);
+  if (!match) return { cleanText: text, chart: null };
+  try {
+    const parsed = JSON.parse(match[1].trim()) as ParsedChart;
+    if (!Array.isArray(parsed?.data) || parsed.data.length === 0) {
+      return { cleanText: text, chart: null };
+    }
+    const cleanText = text.replace(match[0], '').trim();
+    return { cleanText, chart: parsed };
+  } catch {
+    return { cleanText: text, chart: null };
+  }
+}
+
 export default function AdminAdvancedAnalytics() {
   const { notify } = useToast();
   const [range, setRange] = useState<'day' | 'week' | 'month' | 'year'>('month');
@@ -331,11 +351,42 @@ export default function AdminAdvancedAnalytics() {
             <Sparkles className="w-4 h-4" /> {askingAi ? 'Analyzing...' : 'Ask Gemini'}
           </button>
         </form>
-        {aiAnswer && (
-          <div className="max-h-[500px] overflow-y-auto overflow-x-auto break-words p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 text-sm text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">
-            {aiAnswer}
-          </div>
-        )}
+        {aiAnswer && (() => {
+          const { cleanText, chart } = parseChartBlock(aiAnswer);
+          const maxVal = chart ? Math.max(...chart.data.map((d) => Number(d.value) || 0), 1) : 1;
+          return (
+            <div className="max-h-[500px] overflow-y-auto overflow-x-auto break-words p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 text-sm text-zinc-800 dark:text-zinc-200 space-y-4">
+              {cleanText && <div className="whitespace-pre-wrap">{cleanText}</div>}
+              {chart && (
+                <div className="w-full min-w-0 overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 p-3.5 space-y-2.5">
+                  {chart.title && (
+                    <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-200 truncate">{chart.title}</p>
+                  )}
+                  <div className="space-y-2">
+                    {chart.data.map((item, idx) => {
+                      const val = Number(item.value) || 0;
+                      const pct = Math.max(2, Math.min(100, Math.round((val / maxVal) * 100)));
+                      return (
+                        <div key={`${item.label}-${idx}`} className="space-y-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="truncate text-zinc-600 dark:text-zinc-300">{item.label}</span>
+                            <span className="font-mono font-semibold text-zinc-900 dark:text-white shrink-0">{val.toLocaleString()}</span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-brand-500 to-amber-500 transition-all duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Automated Daily 8:00 AM IST Report & Voice Briefing */}
@@ -356,6 +407,15 @@ export default function AdminAdvancedAnalytics() {
                 {speaking ? 'Stop Briefing' : 'Play Voice Briefing'}
               </button>
             )}
+            <button
+              type="button"
+              disabled={generatingReport}
+              onClick={handleGenerateDailyReport}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${generatingReport ? 'animate-spin' : ''}`} />
+              Test Send (Text + Voice)
+            </button>
             <button
               type="button"
               disabled={generatingReport}

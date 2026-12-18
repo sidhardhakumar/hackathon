@@ -28,10 +28,16 @@ Deno.serve(async (req) => {
         { global: { headers: { Authorization: authHeader } } }
       );
       const { data: { user } } = await userClient.auth.getUser();
-      const { data: isAdmin } = user ? await userClient.rpc('is_admin') : { data: false };
-      if (!user || !isAdmin) {
+      if (!user) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
           status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const { data: isAdmin } = await userClient.rpc('is_admin');
+      if (!isAdmin) {
+        return new Response(JSON.stringify({ error: 'Forbidden' }), {
+          status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
@@ -50,100 +56,157 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
+    const body = await req.json().catch(() => ({})) as { force?: boolean };
+    const forceSend = Boolean(body?.force);
+
     const reportDate = getYesterdayISTDate();
 
-    // Prevent duplicate daily reports
+    // Prevent duplicate daily reports unless force=true (e.g. Test Send)
     const { data: existing } = await supabase
       .from('daily_ai_reports')
       .select('*')
       .eq('report_date', reportDate)
       .maybeSingle();
 
-    if (existing) {
-      return new Response(JSON.stringify({ report: existing, deduplicated: true }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    let inserted = existing;
 
-    // Fetch yesterday's IST data
-    const dayStart = `${reportDate}T00:00:00+05:30`;
-    const dayEnd = `${reportDate}T23:59:59+05:30`;
+    if (!inserted || forceSend) {
+      // Fetch yesterday's IST data
+      const dayStart = `${reportDate}T00:00:00+05:30`;
+      const dayEnd = `${reportDate}T23:59:59+05:30`;
 
-    const [ordersRes, checkinsRes] = await Promise.all([
-      supabase.from('orders').select('total, payment_status').gte('created_at', dayStart).lte('created_at', dayEnd),
-      supabase.from('checkins').select('payment_status, booking_status, mobile, selected_seats').gte('checked_in_at', dayStart).lte('checked_in_at', dayEnd),
-    ]);
+      const [ordersRes, checkinsRes] = await Promise.all([
+        supabase
+          .from('orders')
+          .select('id, grand_total, subtotal, payment_status, status')
+          .gte('created_at', dayStart)
+          .lte('created_at', dayEnd),
+        supabase
+          .from('checkins')
+          .select('payment_status, booking_status, mobile, selected_seats')
+          .gte('created_at', dayStart)
+          .lte('created_at', dayEnd),
+      ]);
 
-    const orders = ordersRes.data ?? [];
-    const checkins = checkinsRes.data ?? [];
+      const orders = ordersRes.data ?? [];
+      const checkins = checkinsRes.data ?? [];
+      const orderIds = orders.map((o) => o.id);
 
-    const metrics = {
-      report_date: reportDate,
-      total_revenue: orders.filter((o) => o.payment_status === 'paid').reduce((s, o) => s + Number(o.total || 0), 0),
-      total_orders: orders.length,
-      paid_orders: orders.filter((o) => o.payment_status === 'paid').length,
-      total_bookings: checkins.length,
-      approved_bookings: checkins.filter((c) => c.payment_status === 'approved').length,
-      pending_bookings: checkins.filter((c) => c.payment_status === 'pending').length,
-      rejected_bookings: checkins.filter((c) => c.payment_status === 'rejected').length,
-      unique_customers: new Set(checkins.map((c) => c.mobile)).size,
-    };
+      let topItems: { name: string; qty: number; revenue: number }[] = [];
+      let lowItems: { name: string; qty: number; revenue: number }[] = [];
+      if (orderIds.length > 0) {
+        const { data: itemsData } = await supabase
+          .from('order_items')
+          .select('name, quantity, price')
+          .in('order_id', orderIds);
+        const itemMap = new Map<string, { qty: number; revenue: number }>();
+        for (const it of itemsData ?? []) {
+          const prev = itemMap.get(it.name) ?? { qty: 0, revenue: 0 };
+          itemMap.set(it.name, {
+            qty: prev.qty + Number(it.quantity || 0),
+            revenue: prev.revenue + Number(it.price || 0) * Number(it.quantity || 0),
+          });
+        }
+        const sorted = Array.from(itemMap.entries())
+          .map(([name, v]) => ({ name, ...v }))
+          .sort((a, b) => b.revenue - a.revenue);
+        topItems = sorted.slice(0, 3);
+        lowItems = sorted.slice(-3).reverse();
+      }
 
-    const prompt = `Generate a daily 8:00 AM IST executive summary and a natural spoken voice briefing script for Spicy Spoon Restaurant for ${reportDate} using ONLY these verified metrics:
+      const totalSales = orders
+        .filter((o) => o.status !== 'cancelled')
+        .reduce((s, o) => s + Number(o.grand_total || 0), 0);
+      const paidRevenue = orders
+        .filter((o) => o.payment_status === 'paid')
+        .reduce((s, o) => s + Number(o.grand_total || 0), 0);
+      // Estimated COGS ~35% of sales for P&L%
+      const estimatedCost = totalSales * 0.35;
+      const estimatedProfit = totalSales - estimatedCost;
+      const profitMarginPct = totalSales > 0 ? Number(((estimatedProfit / totalSales) * 100).toFixed(1)) : 0;
+
+      const metrics = {
+        report_date: reportDate,
+        total_sales: totalSales,
+        paid_revenue: paidRevenue,
+        total_orders: orders.length,
+        paid_orders: orders.filter((o) => o.payment_status === 'paid').length,
+        estimated_profit: Number(estimatedProfit.toFixed(2)),
+        profit_loss_pct: profitMarginPct,
+        top_performing_items: topItems,
+        low_performing_items: lowItems,
+        total_bookings: checkins.length,
+        approved_bookings: checkins.filter((c) => c.payment_status === 'approved').length,
+        pending_bookings: checkins.filter((c) => c.payment_status === 'pending').length,
+        rejected_bookings: checkins.filter((c) => c.payment_status === 'rejected').length,
+        unique_customers: new Set(checkins.map((c) => c.mobile)).size,
+      };
+
+      const prompt = `Generate a daily 8:00 AM IST executive summary and a natural spoken voice briefing script for Spicy Spoon Restaurant for ${reportDate} using ONLY these verified metrics:
 ${JSON.stringify(metrics, null, 2)}
 
 Return valid JSON with two keys:
-- "summary_text": concise markdown report with revenue, bookings, customers, payment status, trends, and 3 actionable suggestions.
-- "voice_script": natural, friendly 30-second spoken morning briefing script.`;
+- "summary_text": concise WhatsApp-friendly markdown report including yesterday's total sales, order count, profit & loss %, top/low-performing items, and 3 actionable profitability tips.
+- "voice_script": natural, friendly 30-second spoken morning briefing script covering sales, orders, P&L %, top dish, and 1 key tip.`;
 
-    const geminiRes = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' },
-        }),
+      const geminiRes = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json' },
+          }),
+        }
+      );
+
+      if (!geminiRes.ok) {
+        const errText = await geminiRes.text();
+        console.error('daily-ai-report Gemini API error:', geminiRes.status, errText);
+        return new Response(JSON.stringify({ error: `Gemini API error (${geminiRes.status}): ${errText}` }), {
+          status: 502,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
-    );
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error('daily-ai-report Gemini API error:', geminiRes.status, errText);
-      return new Response(JSON.stringify({ error: `Gemini API error (${geminiRes.status}): ${errText}` }), {
-        status: 502,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      const geminiJson = await geminiRes.json();
+      const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+      const parsed = JSON.parse(rawText) as { summary_text?: string; voice_script?: string };
+
+      const { data: upserted, error: upsertError } = await supabase
+        .from('daily_ai_reports')
+        .upsert(
+          {
+            report_date: reportDate,
+            summary_text: parsed.summary_text ?? 'Daily report generated.',
+            voice_script: parsed.voice_script ?? 'Good morning. Your daily restaurant briefing is ready.',
+            metrics,
+          },
+          { onConflict: 'report_date' }
+        )
+        .select()
+        .single();
+
+      if (upsertError) throw upsertError;
+      inserted = upserted;
     }
 
-    const geminiJson = await geminiRes.json();
-    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-    const parsed = JSON.parse(rawText) as { summary_text?: string; voice_script?: string };
-
-    const { data: inserted, error: insertError } = await supabase
-      .from('daily_ai_reports')
-      .insert({
-        report_date: reportDate,
-        summary_text: parsed.summary_text ?? 'Daily report generated.',
-        voice_script: parsed.voice_script ?? 'Good morning. Your daily restaurant briefing is ready.',
-        metrics,
-      })
-      .select()
-      .single();
-
-    if (insertError) throw insertError;
-
     // Send via Twilio WhatsApp Sandbox (if configured) or Meta WhatsApp Cloud API
-    const twilioSid = Deno.env.get('TWILIO_ACCOUNT_SID');
-    const twilioToken = Deno.env.get('TWILIO_AUTH_TOKEN');
-    const twilioFrom = Deno.env.get('TWILIO_WHATSAPP_FROM') || 'whatsapp:+14155238886';
-    const waToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN');
-    const waPhoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
-    const waRecipient = Deno.env.get('WHATSAPP_ADMIN_PHONE') || '919347722858';
+    const twilioSid = Deno.env.get('TWILIO_ACCOUNT_SID')?.trim();
+    const twilioToken = Deno.env.get('TWILIO_AUTH_TOKEN')?.trim();
+    const rawTwilioFrom = (Deno.env.get('TWILIO_WHATSAPP_FROM') || '+14155238886').trim();
+    const twilioFrom = rawTwilioFrom.startsWith('whatsapp:')
+      ? rawTwilioFrom
+      : `whatsapp:+${rawTwilioFrom.replace(/^\+/, '')}`;
+    const waToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN')?.trim();
+    const waPhoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')?.trim();
+    const rawRecipient = (Deno.env.get('WHATSAPP_ADMIN_PHONE') || '919347722858').trim();
+    const normalizedDigits = rawRecipient.replace(/^whatsapp:/, '').replace(/^\+/, '').replace(/\s+/g, '');
+    const waRecipient = normalizedDigits.length === 10 ? `91${normalizedDigits}` : normalizedDigits;
 
-    const sendTwilioWhatsApp = async (bodyText: string) => {
-      const to = waRecipient.startsWith('whatsapp:') ? waRecipient : `whatsapp:+${waRecipient.replace(/^\+/, '')}`;
+    const sendTwilioWhatsApp = async (bodyText: string, messageType: 'text' | 'audio') => {
+      const to = `whatsapp:+${waRecipient}`;
       const form = new URLSearchParams({ From: twilioFrom, To: to, Body: bodyText });
       const auth = btoa(`${twilioSid}:${twilioToken}`);
       const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`, {
@@ -152,11 +215,14 @@ Return valid JSON with two keys:
         body: form.toString(),
       });
       const json = await res.json();
+      if (!res.ok) {
+        console.error(`daily-ai-report Twilio ${messageType} error:`, res.status, JSON.stringify(json));
+      }
       await supabase.from('whatsapp_delivery_logs').upsert(
         {
           report_date: reportDate,
           recipient: to,
-          message_type: 'text',
+          message_type: messageType,
           status: res.ok && json?.sid ? 'sent' : 'failed',
           attempts: 1,
           whatsapp_message_id: json?.sid ?? null,
@@ -165,6 +231,7 @@ Return valid JSON with two keys:
         },
         { onConflict: 'report_date,recipient,message_type' }
       );
+      return { ok: res.ok, sid: json?.sid ?? null, error: res.ok ? null : json };
     };
 
     const sendWithRetry = async (
@@ -230,17 +297,31 @@ Return valid JSON with two keys:
       );
     };
 
+    let whatsappResult: Record<string, unknown> | null = null;
     if (twilioSid && twilioToken) {
-      await sendTwilioWhatsApp(`📊 *Spicy Spoon Daily Report (${reportDate})*\n\n${inserted.summary_text}`);
+      const textRes = await sendTwilioWhatsApp(
+        `📊 *Spicy Spoon Daily Report (${reportDate})*\n\n${inserted.summary_text}`,
+        'text'
+      );
+      const voiceRes = await sendTwilioWhatsApp(
+        `🎙️ *Spicy Spoon Voice Briefing (${reportDate})*\n\n${inserted.voice_script}`,
+        'audio'
+      );
+      whatsappResult = { provider: 'twilio', text: textRes, voice: voiceRes };
     } else if (waToken && waPhoneId) {
       await sendWithRetry('text', {
         type: 'text',
         text: { body: `📊 *Spicy Spoon Daily Report (${reportDate})*\n\n${inserted.summary_text}` },
       });
+      whatsappResult = { provider: 'meta_whatsapp' };
     }
 
     return new Response(
-      JSON.stringify({ report: inserted, whatsapp_configured: Boolean((twilioSid && twilioToken) || (waToken && waPhoneId)) }),
+      JSON.stringify({
+        report: inserted,
+        whatsapp_configured: Boolean((twilioSid && twilioToken) || (waToken && waPhoneId)),
+        whatsapp_result: whatsappResult,
+      }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (err) {

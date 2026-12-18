@@ -34,6 +34,14 @@ Deno.serve(async (req) => {
       });
     }
 
+    const { data: isAdmin, error: adminError } = await supabase.rpc('is_admin');
+    if (adminError || !isAdmin) {
+      return new Response(JSON.stringify({ error: 'Forbidden' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const { question, range = 'month' } = await req.json();
     if (!question || typeof question !== 'string' || question.trim().length > 500) {
       return new Response(JSON.stringify({ error: 'Question must be a string under 500 characters.' }), {
@@ -70,7 +78,12 @@ ${JSON.stringify(activeOrdersRes.data ?? [], null, 2)}
 
 Question: ${question}
 
-Provide a clear, concise, actionable response explaining trends, anomalies, menu details, or order/check-in status.`;
+Provide a clear, concise, well-structured response:
+- Lead with key KPIs, use short bullet points, and use compact markdown tables when comparing items or days.
+- When the data warrants a visual comparison (e.g. top dishes, daily revenue/orders, category breakdown), include a single fenced code block with language \`chart\` containing valid JSON in this exact format:
+\`\`\`chart
+{"title":"Short Chart Title","data":[{"label":"Item A","value":120},{"label":"Item B","value":95}]}
+\`\`\``;
 
     const geminiRes = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',

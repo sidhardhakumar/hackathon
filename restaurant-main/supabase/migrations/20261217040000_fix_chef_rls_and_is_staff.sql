@@ -65,3 +65,4 @@ BEGIN
     USING (public.is_staff());
   END IF;
 END $$;
+c
