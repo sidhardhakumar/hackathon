@@ -190,7 +190,18 @@ export default function AdminAdvancedAnalytics() {
         body: { force: true },
       });
       if (error || fnData?.error) {
-        notify(fnData?.error || 'Failed to generate daily report.', 'error');
+        let errMsg = fnData?.error || '';
+        if (!errMsg && error) {
+          try {
+            const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
+            const body = ctx?.json ? await ctx.json() : null;
+            errMsg = body?.error || error.message || '';
+          } catch {
+            errMsg = error.message || '';
+          }
+        }
+        console.error('daily-ai-report failed:', { error, fnData, errMsg });
+        notify(errMsg || 'Failed to generate daily report.', 'error');
         return;
       }
       notify('Daily 8:00 PM IST AI briefing is ready!', 'success');

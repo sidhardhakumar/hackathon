@@ -390,7 +390,8 @@ export default function AdminDashboard() {
       if (error) throw error;
       notify('Order marked as paid.', 'success');
     } catch {
-      notify('Failed to mark order as paid.', 'error');
+      console.error('markPaid error:', error);
+      notify(`Failed to mark order as paid: ${error.message || 'Please try again.'}`, 'error');
     }
   };
 
