@@ -31,7 +31,7 @@ Deno.serve(paymentEndpoint(async (request) => {
       // Send classifications and counts, without admin-entered text, dish names or review text.
       const signals = { focus, orderCount: orders, busiestHour: hours[0], daysWithOrders: series.length,
         topItemQuantities: items.map((item: { quantity: number }) => item.quantity), feedback };
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
         body: JSON.stringify({
