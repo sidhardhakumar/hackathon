@@ -33,19 +33,40 @@ export async function fetchOrderDetails(
       details: error.details,
       hint: error.hint,
     });
-    return null;
   }
-  if (!data) {
-    console.error('fetchOrderDetails returned empty data for order:', orderId);
+
+  const payload = data as Partial<OrderDetails> | null;
+  if (!error && payload?.order) {
+    return {
+      order: payload.order,
+      items: Array.isArray(payload.items) ? payload.items : [],
+    };
+  }
+
+  // Fallback direct query if get_order_details RPC returns null or errors
+  const { data: fallbackOrder, error: fallbackError } = await supabase
+    .from('orders')
+    .select(
+      'id, table_id, customer_name, status, payment_status, payment_method, subtotal, gst, grand_total, special_instructions, created_at, order_items(id, order_id, name, quantity, price)'
+    )
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (fallbackError) {
+    console.error('fetchOrderDetails fallback error:', {
+      orderId,
+      code: fallbackError.code,
+      message: fallbackError.message,
+    });
     return null;
   }
 
-  const payload = data as Partial<OrderDetails>;
-  if (!payload.order) return null;
+  if (!fallbackOrder) return null;
 
+  const { order_items, ...orderFields } = fallbackOrder as Order & { order_items?: OrderItem[] };
   return {
-    order: payload.order,
-    items: Array.isArray(payload.items) ? payload.items : [],
+    order: orderFields as Order,
+    items: Array.isArray(order_items) ? order_items : [],
   };
 }
 

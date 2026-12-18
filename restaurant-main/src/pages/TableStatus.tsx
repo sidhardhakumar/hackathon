@@ -22,18 +22,39 @@ export default function TableStatus({ embedded = false }: { embedded?: boolean }
   const { isAdmin, loading: authLoading } = useAuth();
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [qrTable, setQrTable] = useState<RestaurantTable | null>(null);
   const [baseUrl, setBaseUrl] = useState('');
+
+  const fetchTables = async () => {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const { data, error } = await supabase.from('tables').select('*').order('id');
+      if (error) {
+        console.error('TableStatus tables fetch failed:', {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        });
+        setFetchError(error.message || 'Could not load tables.');
+        return;
+      }
+      if (data) setTables(data as RestaurantTable[]);
+    } catch (err) {
+      console.error('TableStatus tables fetch exception:', err);
+      setFetchError(err instanceof Error ? err.message : 'Could not load tables.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     // Set VITE_SITE_URL to your production domain so printed QR codes never point at localhost/preview URLs.
     const configured = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim().replace(/\/+$/, '');
     setBaseUrl(configured || window.location.origin);
-    (async () => {
-      const { data } = await supabase.from('tables').select('*').order('id');
-      if (data) setTables(data as RestaurantTable[]);
-      setLoading(false);
-    })();
+    void fetchTables();
 
     const channel = supabase
       .channel('tables')

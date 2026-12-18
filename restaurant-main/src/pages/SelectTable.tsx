@@ -25,6 +25,12 @@ export default function SelectTable() {
         const { data, error } = await supabase.from('tables').select('*').order('id');
         if (cancelled) return;
         if (error) {
+          console.error('SelectTable tables fetch failed:', {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          });
           setFailed(true);
           return;
         }
@@ -63,7 +69,8 @@ export default function SelectTable() {
           })
         );
         if (!cancelled) setTables(withSeats);
-      } catch {
+      } catch (err) {
+        console.error('SelectTable tables fetch exception:', err);
         if (!cancelled) setFailed(true);
       } finally {
         if (!cancelled) setLoading(false);
@@ -101,9 +108,18 @@ export default function SelectTable() {
             <div className="w-12 h-12 rounded-full border-4 border-zinc-200 dark:border-zinc-800 border-t-brand-500 animate-spin" />
           </div>
         ) : failed || tables.length === 0 ? (
-          <p className="text-center text-zinc-500 dark:text-zinc-400 py-16">
-            We couldn&apos;t load the tables right now. Please scan the QR code on your table or ask our staff for help.
-          </p>
+          <div className="text-center py-16 space-y-4">
+            <p className="text-zinc-500 dark:text-zinc-400">
+              We couldn&apos;t load the tables right now. Please scan the QR code on your table or ask our staff for help.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold transition"
+            >
+              Retry
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {tables.map((tbl, i) => {
