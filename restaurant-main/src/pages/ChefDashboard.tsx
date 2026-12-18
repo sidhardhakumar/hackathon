@@ -232,6 +232,12 @@ export default function ChefDashboard() {
     });
 
     if (error) {
+      console.error('advance_order_status failed:', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
       const msg = error.message || '';
       if (/Peak capacity reached/i.test(msg)) {
         notify('Peak FIFO active: serve earlier queued orders first.', 'error');
@@ -293,14 +299,27 @@ export default function ChefDashboard() {
 
   useEffect(() => {
     if (!isStaff) return;
-    supabase
-      .from('chef_requests')
-      .select('id, message, status, created_at')
-      .order('created_at', { ascending: false })
-      .limit(5)
-      .then(({ data }) => {
-        if (data) setChefRequests(data as ChefRequest[]);
-      });
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('chef_requests')
+          .select('id, message, status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(5);
+        if (error) {
+          console.error('loadChefRequests failed:', {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          });
+          return;
+        }
+        if (data && mountedRef.current) setChefRequests(data as ChefRequest[]);
+      } catch (err) {
+        console.error('loadChefRequests exception:', err);
+      }
+    })();
   }, [isStaff]);
 
   const requestWords = requestText.trim() ? requestText.trim().split(/\s+/).length : 0;
