@@ -477,21 +477,6 @@ export default function AdminDashboard() {
             </span>
             {ta('admin_dashboard')}
           </h1>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 self-start sm:self-auto">
-            <Globe className="w-4 h-4 text-brand-500" />
-            <select
-              aria-label="Admin language"
-              value={adminLang}
-              onChange={(e) => setAdminLang(e.target.value as Lang)}
-              className="bg-transparent text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
-            >
-              {(Object.keys(LANG_LABELS) as Lang[]).map((code) => (
-                <option key={code} value={code} className="bg-white dark:bg-zinc-900">
-                  {LANG_LABELS[code]}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {/* Tabs */}
