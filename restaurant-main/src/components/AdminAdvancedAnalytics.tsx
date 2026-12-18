@@ -193,7 +193,7 @@ export default function AdminAdvancedAnalytics() {
         notify(fnData?.error || 'Failed to generate daily report.', 'error');
         return;
       }
-      notify('Daily 8:00 AM IST AI briefing is ready!', 'success');
+      notify('Daily 8:00 PM IST AI briefing is ready!', 'success');
       await loadReports();
     } finally {
       setGeneratingReport(false);
@@ -448,11 +448,11 @@ export default function AdminAdvancedAnalytics() {
         )}
       </div>
 
-      {/* Automated Daily 8:00 AM IST Report & Voice Briefing */}
+      {/* Automated Daily 8:00 PM IST Report & Voice Briefing */}
       <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-semibold text-zinc-900 dark:text-white">Daily 8:00 AM IST Report &amp; Voice Briefing</h3>
+            <h3 className="font-semibold text-zinc-900 dark:text-white">Daily 8:00 PM IST Report &amp; Voice Briefing</h3>
             <p className="text-xs text-zinc-500">Automated summary of the previous day&apos;s verified performance</p>
           </div>
           <div className="flex items-center gap-2">
@@ -495,7 +495,7 @@ export default function AdminAdvancedAnalytics() {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-zinc-500">No daily reports generated yet. Click &ldquo;Generate Now&rdquo; or wait for the 8:00 AM IST schedule.</p>
+          <p className="text-sm text-zinc-500">No daily reports generated yet. Click &ldquo;Generate Now&rdquo; or wait for the 8:00 PM IST schedule.</p>
         )}
       </div>
     </div>
