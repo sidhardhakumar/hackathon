@@ -127,7 +127,8 @@ BEGIN
 
   UPDATE private_security.table_holds
   SET order_id = v_order_id
-  WHERE id = v_hold.id;
+  WHERE table_id = p_table_id
+    AND token_hash = v_hold.token_hash;
 
   RETURN jsonb_build_object(
     'order_id', v_order_id,
