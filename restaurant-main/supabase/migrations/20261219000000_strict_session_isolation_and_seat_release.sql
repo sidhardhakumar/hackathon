@@ -118,7 +118,7 @@ BEGIN
     RAISE EXCEPTION 'Table reservation expired';
   END IF;
 
-  v_order_id := public.place_order(p_table_id, p_customer_name, p_items, p_special_instructions);
+  v_order_id := public.place_order(p_table_id, p_customer_name, COALESCE(p_special_instructions, ''), p_items);
   v_access_token := encode(gen_random_bytes(32), 'hex');
 
   UPDATE public.orders
