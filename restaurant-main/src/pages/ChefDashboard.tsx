@@ -288,7 +288,7 @@ export default function ChefDashboard() {
     else void loadOrders();
   };
 
-  const visibleOrders = filtered.slice(0, visibleLimit);
+  const visibleOrders = filtered.filter((o) => o.payment_status !== 'paid').slice(0, visibleLimit);
 
   const counts = {
     received: activeOrders.filter((o) => o.status === 'received').length,

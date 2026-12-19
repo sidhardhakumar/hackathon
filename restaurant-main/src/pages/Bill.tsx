@@ -49,7 +49,11 @@ export default function Bill() {
         if (!mounted) return;
         if (details) {
           setOrder(details.order);
-          setPaid(details.order.payment_status === 'paid');
+          const isNowPaid = details.order.payment_status === 'paid';
+          setPaid(isNowPaid);
+          if (isNowPaid) {
+            localStorage.removeItem('lastOrderId');
+          }
           setItems(details.items);
         }
       } finally {
