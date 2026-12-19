@@ -254,7 +254,7 @@ export default function Bill() {
                 </p>
               </div>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+            <div className="mt-4 grid grid-cols-3 gap-4 text-sm">
               <div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">Customer</p>
                 <p className="font-medium text-zinc-900 dark:text-white">{order.customer_name}</p>
@@ -262,6 +262,15 @@ export default function Bill() {
               <div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">Table Number</p>
                 <p className="font-medium text-zinc-900 dark:text-white">Table {order.table_id}</p>
+              </div>
+              <div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Seat(s)</p>
+                <p className="font-medium text-zinc-900 dark:text-white">
+                  {Array.isArray((order as Order & { selected_seats?: number[] }).selected_seats) &&
+                  (order as Order & { selected_seats?: number[] }).selected_seats!.length > 0
+                    ? (order as Order & { selected_seats?: number[] }).selected_seats!.map((s) => `Seat ${s}`).join(', ')
+                    : '—'}
+                </p>
               </div>
             </div>
           </div>
