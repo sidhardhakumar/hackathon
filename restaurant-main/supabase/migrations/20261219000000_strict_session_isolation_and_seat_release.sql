@@ -2,6 +2,12 @@
 -- 1. Never merge a new customer's order into another customer's old unpaid order by table_id alone.
 -- 2. Release checkins, table_holds, seat_reservations, and table status when an order is marked 'paid'.
 
+-- Drop any overloaded place_order_secure signatures to prevent PGRST203
+DROP FUNCTION IF EXISTS public.place_order_secure(integer, text, jsonb, text, text, uuid, text);
+DROP FUNCTION IF EXISTS public.place_order_secure(integer, text, text, jsonb, text, uuid, text);
+DROP FUNCTION IF EXISTS public.place_order_secure(integer, text, jsonb, text, text);
+DROP FUNCTION IF EXISTS public.place_order_secure(integer, text, text, jsonb, text);
+
 CREATE OR REPLACE FUNCTION public.place_order_secure(
   p_table_id integer,
   p_customer_name text,
@@ -177,3 +183,5 @@ CREATE POLICY "Admins can update orders"
   TO authenticated
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
+
+NOTIFY pgrst, 'reload schema';
